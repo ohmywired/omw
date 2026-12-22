@@ -1,0 +1,12 @@
+import type { Command } from '../lib/command.ts';
+import { agents } from './agents.ts';
+import { draft } from './draft.ts';
+import { groups } from './groups.ts';
+import { hook } from './hook.ts';
+import { inbox } from './inbox.ts';
+import { installCommand, uninstallCommand } from './install.ts';
+import { joinCommand } from './join.ts';
+import { leave } from './leave.ts';
+import { msg } from './msg.ts';
+
+export const COMMANDS: Command[] = [msg, agents, groups, joinCommand, leave, inbox, draft, installCommand, uninstallCommand, hook];
