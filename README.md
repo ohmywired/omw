@@ -54,6 +54,16 @@ another agent's request never passes for yours.
 
 Messages are files in your home folder. They wait for a busy agent, a closed one and a reboot.
 
+## Why herdr, and why Bun
+
+**[herdr](https://herdr.dev/tui/) brings your agents back.** Restart your machine, run `herdr`, and every pane reopens
+with its conversation. ohmywired gives each agent its name, its groups and the messages that waited. It also shows all
+your agents in one window, with who is working, idle or stuck on a question. And it tells ohmywired which agent is in
+which pane, so nobody can send as someone else by accident.
+
+**[Bun](https://bun.sh) is fast, runs TypeScript as it is, and installs with one command.** So there is no build step,
+and a plugin is just a `.ts` file. [More on both](docs/design.md#why-herdr).
+
 ## Install
 
 Ask your coding agent, or follow the steps:

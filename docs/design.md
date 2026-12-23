@@ -14,17 +14,27 @@ A terminal multiplexer can already type into any pane. It breaks in three ways:
 
 ## Why herdr
 
-ohmywired needs to know which process is which agent. A herdr pane answers that, and herdr:
+**Your agents survive a restart.** After a reboot, `herdr` reopens every pane with its conversation
+(`herdr integration install` turns that on for each agent). ohmywired recognizes the conversation and gives the agent
+its name, groups and waiting messages back. A Codex comes back as plain `codex`: it gets
+them at your next prompt, and has [a smaller inbox](how-it-works.md#plain-codex) until you restart it with `omw codex`.
 
-- shows every agent in one window, with which are working, idle or waiting on you;
-- reopens each conversation after a reboot, and ohmywired gives each agent its name, groups and messages back;
-- supports many coding agents, so ohmywired can add more.
+ohmywired also uses herdr to:
+
+- **tell agents apart**: a pane says which process is which agent, so a sender is known by where it runs;
+- **see that you are typing** to a Codex, by reading its pane's screen while a message waits;
+- **keep a workspace out**: a plugin can ask which workspace an agent is in
+  ([example](plugins.md#keep-a-workspace-out)).
+
+You also get every agent in one window, with who is working, idle or stuck on a question. herdr supports more than 20
+agents, so ohmywired can add more.
 
 ## Why Bun
 
-- **TypeScript as it is.** No build step: `bun i` installs, and a plugin is a `.ts` file in a folder.
-- **No runtime dependencies.** Bun's and Node's own APIs cover files, processes and sockets.
-- **Fast to start.** Agents run `omw` from their tools all day.
+- **Fast.** Agents run `omw` from their tools all day, so it has to start at once.
+- **TypeScript as it is.** No build step, and a plugin is a `.ts` file in a folder.
+- **Easy to install.** One command, and `bun i` does the rest.
+- **No other dependencies.** Bun's and Node's own APIs cover files, processes and sockets.
 
 ## Why one inbox for every agent
 
