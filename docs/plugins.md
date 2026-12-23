@@ -1,60 +1,87 @@
 # Plugins
 
-There is no central config. An agent starts in the folder it works on, and that folder decides its rules: ohmywired
-loads every module in `.agents/omw/plugins/` of the agent's folder and each parent, nearest first, then
-`~/.agents/omw/plugins/`, which applies to every agent on the machine wherever it runs. Put a project's plugins in its
-root.
+A plugin is one `.ts` file that changes how ohmywired treats your agents. It can decide who may message whom, keep some
+agents out, or run your own code beside them.
 
-A plugin is a `.ts` or `.js` file with an object as default export; every field is optional. The file name is the
-plugin's name: lower case letters, digits and `-`. No top-level `await` (the CLI loads plugins synchronously);
-otherwise a plugin can import anything. Types are in `src/lib/plugins.ts`, but nothing needs importing. A plugin that
-fails to load or exports something else disables ohmywired for the agents under it, with the error: never a partial
-config.
-
-Plugins run as you, in every agent under their folder:
-
-- **omp**: everything below, with omp's full API.
-- **Pi**: the same, with Pi's API adapted to omp's. Pi runs on Node, so do not use `Bun` or `import.meta.dir` (use
-  `import.meta.dirname`).
-- **Claude Code and `omw codex`**: everything below. `pi` has the events `agent_start`, `agent_end`,
-  `session_compact` and `session_switch`, and `inbox.context()` has what is listed below: all that the examples here use.
-- **Plain `codex`**: `groups`, `admit`, `mint` and `prompt` only ([why](how-it-works.md#plain-codex)).
+Here is a whole one. Save it in your project as `.agents/omw/plugins/team.ts`:
 
 ```ts
 export default {
-  // Rules for groups, by name. A group no plugin names is flat (anyone to anyone) and open (any agent may join).
+  // Agents you start in this project are put in the group atlas.
+  mint: () => ({ groups: ['atlas'] }),
+  // Other agents cannot join it by themselves.
+  groups: { atlas: { closed: true } },
+};
+```
+
+Run `omw groups` in the project. It lists the group as closed, or tells you what is wrong with the file. From now on,
+new agents in this project can only message each other.
+
+Agents you already had keep their groups. Add one yourself with `omw join atlas AgentGeorge`. Agents read plugins when
+they start, so restart the ones that are running.
+
+## Where to put it
+
+| Folder | Applies to |
+|---|---|
+| `.agents/omw/plugins/` in a project | Agents you start in that project, or in any folder inside it |
+| `~/.agents/omw/plugins/` | Every agent on your machine |
+
+If two plugins set rules for the same group, the one closest to the agent's folder wins. You can also keep the file
+somewhere else and put a symlink here.
+
+## Before you write one
+
+- **Name the file** with lower case letters, digits and `-`. That name is the plugin's name.
+- **Do not use `await` outside a function.** The `omw` command cannot load such a file.
+- **If a plugin is broken, its agents get no inbox** until you fix it, and they tell you why.
+- **It runs as you**, with your permissions, like any script. Only add plugins you trust.
+
+What runs depends on the agent:
+
+- **omp**: everything on this page, and all of omp's extension API.
+- **Pi**: the same, but in Node. Do not use `Bun`, and write `import.meta.dirname` for `import.meta.dir`.
+- **Claude Code and `omw codex`**: everything on this page. `pi` has only the events `agent_start`, `agent_end`,
+  `session_compact` and `session_switch`, which is enough for the examples below.
+- **Plain `codex`**: only `groups`, `admit`, `mint` and `prompt` ([why](how-it-works.md#plain-codex)).
+
+## Everything a plugin can do
+
+Use only the parts you need. The types are in `src/lib/plugins.ts`.
+
+```ts
+export default {
+  // Rules for groups, by name. Without rules, any agent can join a group and message everyone in it.
   groups: {
     business: {
-      closed: true,                  // only the owner adds or removes members; members join nothing by themselves
+      closed: true,                  // only you add or remove members, and members cannot join other groups
       policy: { unverified: 'refuse', routes: { captain: ['captain', 'worker'], worker: ['captain'] } },
       unverified: 'refuse',          // a shell's message, in a group with no policy: 'deliver' (default) or 'refuse'
       context: 'Text for the system prompt of each member.',
     },
   },
 
-  // As an agent starts in a herdr pane: false keeps it out (no identity, no inbox, never listed). A plugin that throws
-  // here leaves that agent without an inbox, and says so; the agent itself runs on.
+  // Return false to keep a starting agent out: no name, no inbox, never listed.
   async admit(start) { return true; },
 
-  // For an agent minted now (never seen before): its role (its handle's prefix, its role in policies) and first groups.
+  // For a new agent, once: its role (used in its name, WorkerGeorge, and in policies) and its first groups.
   mint(start) { return { role: 'worker', groups: ['business'] }; },
 
-  // After its handle and groups on the status line.
+  // Text shown after its name on the status line.
   status(agent) { return 'billing'; },
 
-  // Lines for its system prompt, after ohmywired's own.
+  // Lines to add to its system prompt.
   prompt(agent) { return ['Your project is the billing rewrite.']; },
 
-  // Runs beside the agent, with omp's extension API (`pi`) and the agent's inbox: register your own handlers there.
+  // Your own code, running beside the agent. `pi` is omp's extension API; `inbox` is described below.
   extension(pi, inbox) {
     return {
-      // Offered each message sent with data (`omw msg <agent> --data '<json>' "<text>"`) as soon as the inbox reads it,
-      // ahead of the others, whatever the agent is doing. Return true for the ones you handle yourself; the others go
-      // in under the inbox's rule, as any message. A plugin that throws here says so above the editor.
+      // Called for each message sent with data (`omw msg <agent> --data '<json>' "<text>"`), before the agent sees it.
+      // Return true if you handled it. Return false and it is delivered as usual.
       take(message) {
         return false;
       },
-      // While true, the inbox lets nothing else in: messages wait in the queue. Asked four times a second: keep it cheap.
+      // Return true to make all other messages wait. Called four times a second, so keep it fast.
       holds() {
         return false;
       },
@@ -63,34 +90,44 @@ export default {
 };
 ```
 
-What the hooks get:
+### `start`: the agent that is starting
 
-- `start`: `{ harness, folder, env, pane, socket, workspace, spaceLabel() }`: `omp`, `pi`, `claude` or `codex`, its
-  starting folder, its environment, its herdr pane, socket and workspace id. `spaceLabel()` asks herdr for the workspace label once, on demand: undefined if herdr
-  has no such workspace, throws if herdr does not answer within 5 seconds.
-- `agent`: its registry entry: `{ id, handle, role, groups, folder, pane, session, conversation }`.
-- `inbox`, for one agent:
-  - `agent`: its registry entry.
-  - `envelope(message)`: the message in this session's envelope, as the inbox delivers it, its tag naming this plugin
-    (`<omw_team_<mark> ...>` for `team.ts`).
-  - `context()`: omp's context as of the inbox's last event (`isIdle()`, `abort()`, `compact(instructions)`, `ui`).
-  - `free()`: whether the inbox would let a message in now, by its own rule: the agent idle, its input empty or left 10
-    minutes, no message sent whose turn has not started, the person not just stopped a turn.
-  - `send(message)`: wakes the agent with a message the plugin made, in this session's envelope naming the plugin;
-    the next delivery waits for its turn to start.
-  - `abort()`: stops the turn in progress. Not counted as the person stopping it, so messages do not wait a minute.
-  - `log({ event, text, message? })`: adds a line to the agent's spool log (`log.jsonl`).
-- `message`: `{ id, kind, from, fromId, fromGroup, to, at, text, data }`.
+| Field | What it is |
+|---|---|
+| `harness` | `omp`, `pi`, `claude` or `codex` |
+| `folder`, `env` | Where it was started, and its environment variables |
+| `pane`, `socket`, `workspace` | The herdr pane, socket and workspace ID it runs in |
+| `spaceLabel()` | The workspace's name in herdr, or `undefined` if it has none. Asks herdr, so `await` it |
 
-A group's rules come from the first plugin that names it, searching from the caller's folder, then from the folders of
-the group's members. So a closed group is closed for every agent on the machine, wherever it runs.
+### `agent`: an agent ohmywired knows
+
+`{ id, handle, role, groups, folder, pane, session, conversation }`. The `handle` is its name, such as `AgentGeorge`.
+
+### `inbox`: what your `extension` code can do
+
+| Call | What it does |
+|---|---|
+| `inbox.agent` | The agent it runs beside |
+| `inbox.free()` | Is now a good time for a message? No while the agent works, while the person is typing, or right after Esc |
+| `inbox.send(message)` | Gives the agent a message and wakes it. Check `free()` first |
+| `inbox.abort()` | Stops what the agent is doing |
+| `inbox.context()` | The agent now: `isIdle()`, `abort()`, `compact(instructions)` and `ui` |
+| `inbox.envelope(message)` | The message as the agent will see it, in an envelope that names your plugin |
+| `inbox.log({ event, text })` | Writes a line to the agent's `log.jsonl`, to see later what your plugin did |
+
+A `message` is `{ id, kind, from, fromId, fromGroup, to, at, text, data }`.
+
+### Rules of a group
+
+A group's rules hold everywhere, not just in the folder of the plugin: once a group with members is closed, no agent on
+the machine can join it by itself.
 
 ## Examples
 
 ### Keep a workspace out
 
-Keep a private herdr workspace out of ohmywired, machine-wide (`~/.agents/omw/plugins/private.ts`). An unknown label
-also keeps the agent out:
+Agents in the herdr workspace called `private` get no inbox, and no other agent sees them. Save it as
+`~/.agents/omw/plugins/private.ts`. If herdr does not say which workspace it is, the agent is kept out too:
 
 ```ts
 export default {
@@ -219,9 +256,3 @@ export default {
 ```
 
 The agent sees `<omw_interrupt_<mark> kind="automation" from="nightly" ...>`.
-
-## Alongside another inbox extension
-
-`bun i` installs ohmywired's extension even if another inbox extension is installed. Split the omps between them with
-`admit`: return false for every omp the other extension serves, and have the other skip the rest, so each omp has
-exactly one inbox. A plugin can be a symlink into the repository that owns it; it is loaded from its target.

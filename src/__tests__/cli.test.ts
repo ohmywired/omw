@@ -139,6 +139,19 @@ test('an agent lists those it shares a group with, each with its groups, state a
   expect(groups.stdout).toMatch(/gta6 \(yours\)\s+2\s+2\s+-/);
 });
 
+test("the plugin docs/plugins.md opens with loads as it is, and its group shows before any agent is in it", async () => {
+  const [, example] = readFileSync(join(import.meta.dir, '..', '..', 'docs', 'plugins.md'), 'utf8').match(/```ts\n([\s\S]*?)```/)!;
+  const inside = join(root, 'atlas', 'src');
+  mkdirSync(join(root, 'atlas', PLUGIN_DIR), { recursive: true });
+  mkdirSync(inside);
+  const file = join(root, 'atlas', PLUGIN_DIR, 'team.ts');
+  writeFileSync(file, example!);
+  expect((await run(['groups'], { cwd: inside })).stdout).toMatch(/atlas\s+0\s+0\s+closed/);
+  expect((await run(['groups'])).stdout).not.toContain('atlas');
+  writeFileSync(file, example!.replace('closed: true', 'closed: 1'));
+  expect(await run(['groups'], { cwd: inside })).toMatchObject({ code: 1, stderr: expect.stringContaining('"atlas.closed" is not true or false') });
+});
+
 test("the log shows an agent its groups' messages; it cannot read the input of an agent it shares no group with", async () => {
   await run(['msg', 'AgentBob', 'the mix is ready'], { pane: 'w1:p1' });
   expect((await run(['inbox'], { pane: 'w1:p2' })).stdout).toMatch(/AgentAda\s+->\s+AgentBob\s+WAITING 0s\s+the mix is ready/);
