@@ -57,7 +57,8 @@ Messages are files in your home folder. They wait for a busy agent, a closed one
 ## Why herdr, and why Bun
 
 **[herdr](https://herdr.dev/tui/) brings your agents back.** Restart your machine, run `herdr`, and every pane reopens
-with its conversation. ohmywired gives each agent its name, its groups and the messages that waited. It also shows all
+with its conversation. ohmywired gives each agent its name, its groups and the messages that waited
+([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)). herdr also shows all
 your agents in one window, with who is working, idle or stuck on a question. And it tells ohmywired which agent is in
 which pane, so nobody can send as someone else by accident.
 
@@ -120,8 +121,7 @@ herdr integration install omp
 herdr integration install pi
 ```
 
-**Codex** asks about new hooks when it starts: choose **Trust all and continue**.
-[Why `omw codex`, and what the last line turns off](docs/how-it-works.md#codex).
+When Codex asks about new hooks, choose **Trust all and continue** ([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)).
 
 Restart agents that are already running.
 
@@ -203,7 +203,7 @@ rm -rf ~/.ohmywired ~/.local/state/omw      # the code, and your agents' names a
 
 - **An agent is not in `omw agents`**: it must run in a herdr pane, and have started after the install.
 - **A message did not arrive**: `omw inbox` says what is waiting and why.
-- **Codex has no inbox**: start it with `omw codex`.
+- **Codex misbehaves**: start it with `omw codex` ([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)).
 
 ## Contributing
 

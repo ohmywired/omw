@@ -1,163 +1,109 @@
 # How ohmywired works
 
-Two parts share one state directory, `~/.local/state/omw/`: the extension, loaded in every omp and Pi, and the `omw`
-CLI. There is no daemon: every process reads and writes files, with the locking and atomic renames described below.
+When an agent starts, ohmywired gives it a name and an inbox: a folder of files. `omw msg` puts a file in another
+agent's folder. That agent's side of ohmywired sees the file and hands it over when the time is right.
 
-What this page says of omp holds for every harness, except where [Pi](#pi), [Claude Code](#claude-code) and
-[Codex](#codex) say otherwise.
+That is all of it. There is no server, and nothing leaves your machine.
 
-## Identity
+## When a message goes in
 
-An omp is an agent when it is a herdr pane's own process: a descendant of herdr, on the pane's TTY. An omp launched
-elsewhere with a pane's environment variables (say, `konsole -e omp` from inside a pane) is not. Process parents and
-terminals come from `/proc` on Linux and `ps` on macOS. Native Windows has no controlling terminals, so there an omp
-only has to run below herdr; the process list comes from one PowerShell query (untested). At startup, under the
-registry lock (`agents.json`), the extension resolves its agent:
-
-1. the agent named by `OMW_AGENT_ID`, if set;
-2. else the agent owning the conversation file it opened (`omp --resume`, or herdr restoring panes);
-3. else the last agent in this pane and folder in the same harness, if its process has exited;
-4. else a new agent: a handle never issued before (`AgentGeorge`) and an ID (`omw_` plus 6 characters).
-
-One omp per agent. When a second omp resumes an open conversation, omp forks it to a new file, so that omp becomes a
-new agent. An omp started with `OMW_AGENT_ID` for an agent whose omp is still running gets no inbox, and says so.
-
-Each running omp writes `presence.json` (pid, pane, idle or working) when it claims its agent, and removes it on exit.
-A presence whose pid is dead, or was reused by another process (checked on Linux), counts as gone.
-
-Plugins can keep an omp out (`admit`) and give a new agent a role and initial groups (`mint`).
-
-## Groups and routing
-
-An agent is in the groups it joined, or in `personal` if none. `omw msg` delivers when sender and recipient share a
-group, and records which one. A plugin can close a group (only the owner changes its members, and its members cannot
-change their own groups) and give it a policy: which role may message which, and whether shell messages are delivered
-or refused.
-
-The sender is determined by how `omw msg` runs, never by the message content:
-
-| Sender | Determined by |
+| The agent is | What happens |
 |---|---|
-| an agent (no `kind`) | the nearest omp or Pi ancestor of the command is the one named in that agent's presence |
-| `kind="automation"` | `--automation <name>`, run outside any agent: one of the owner's routines |
-| `kind="unverified"` | anything else: a shell, or a process that only inherited a pane's environment |
+| Idle, and you are not typing | The message wakes it. If several wait, they go in one turn at a time |
+| Idle, and you are typing | Messages wait until you send or clear your text. A line by your input says how many, and from whom |
+| Working | It reads all waiting messages at its next step. Nothing is interrupted |
+| Stopped by you with Esc | Messages wait until your next prompt. In omp and Pi, for up to a minute |
+| Closed | Messages wait until it starts again |
 
-## Delivery
+If you leave text in the input for 10 minutes without touching it, messages go in again. Your text stays there.
 
-Messages wait in the recipient's queue, `inbox/<id>/queue/`, one file each, oldest first. The extension watches the
-directory (with a 2-second poll as fallback) and delivers by these rules:
+Each message is delivered once. If an agent crashes at the exact moment it takes a message, that message is lost;
+`omw inbox` still shows its text.
 
-- **Idle, input empty**: the oldest message is sent as a user message, starting a turn. The next one waits for that
-  turn to start.
-- **Working**: all waiting messages go in as asides, which omp inserts at the agent's next step, between tool calls,
-  without interrupting it. If the turn ends before taking an aside in, the agent is woken 5 seconds later.
-- **Idle, text in the input box**: messages wait, and a line by the input shows how many and from whom. After 10
-  minutes without typing, the text no longer holds them back (and is left as is).
-- **Turn stopped with Esc**: messages wait a minute, or until you send something.
-- **Message with data** (`--data`): offered to plugins first, which can take it and handle it themselves.
-
-Taking a message is a single rename from `queue/` to `delivered/`, so when two processes race, one wins. Delivered
-files are kept; `omw inbox` reads them.
-
-Idle cost per agent: four in-memory checks a second (input box, turn state), and every 2 seconds one `readdir` of the
-queue and one `stat` of the registry.
-
-## Pi
-
-`src/pi/extension.ts` runs the same inbox over Pi's extension API. The differences:
-
-- **Messages are custom messages**, labelled `[omw]`. Pi moves queued user messages into the input box on Esc, where
-  another agent's words would look like yours. A custom message is dropped instead, and the agent is woken with it
-  again once messages are let in.
-- **The instructions are a section of the system prompt**, `<ohmywired>`, sent again only when it changes.
-- **`/new`, `/resume`, `/fork` and `/reload`** reload the extension in the same process, which stays the same agent with
-  a new mark.
-- **Plugins load in Node**, without `Bun` or `import.meta.dir`. A plugin that fails to load leaves that Pi without an
-  inbox.
-- `PI_CODING_AGENT_DIR` does not move where `omw install` puts Pi's files: omp reads that variable too.
-
-## Claude Code
-
-A mod (Claude Code's extension module, installed in `~/.claude/skills/omw-inbox`) starts `omw bridge claude` beside the
-session: one Bun process that runs the same inbox as omp's, and ends with the session. The mod reads the input box,
-starts and stops turns, compacts, and draws the name and the waiting line. The differences:
-
-- **Needs Claude Code 2.1.336 or later.**
-- **After Esc**, messages wait until your next prompt, not a minute.
-- **`claude -p` and subagents** get no identity.
-
-## Codex
-
-Codex has no way in for an extension, so `omw codex` starts Codex's own app server for the pane, opens Codex's terminal
-on it, and runs the inbox beside it as a second client. It takes Codex's arguments (`omw codex resume --last`); a
-subcommand that opens no conversation runs as plain `codex`. The differences:
-
-- **The input box is read from the pane's screen**, only while a message waits. There is no `omw draft` and no waiting
-  line: `omw inbox` shows what waits.
-- **After Esc**, messages wait until your next prompt.
-- **A compaction takes no instructions.** The agent gets its ohmywired instructions again after it.
-- **What a plugin has to say** (`ui.notify`) is printed once you quit Codex.
-
-### Plain `codex`
-
-A Codex started without `omw`, as herdr does when it reopens your panes, has a smaller inbox, run by hooks
-(`src/lib/hooks.ts`). It still wakes, reads messages while it works, and leaves your unsent text alone. But:
-
-- It has an identity only from its first prompt on.
-- No plugin code runs in it (`extension`, `status`), so nothing can compact it from outside.
-- `daemon_auto_start` must be off: Codex's shared background server cannot tell panes apart. With it off you lose what
-  depends on that server, such as remote control.
-- `codex exec` and subagents get no identity.
-
-To get the whole inbox back, quit it and run `omw codex resume --last`.
-
-## The envelope
+## What the agent sees
 
 ```text
 <omw_k3x9q from="AgentGeorge" group="atlas" at="12-19 17:10">
-...
+The schema is done, you can start on the API.
 </omw_k3x9q>
 ```
 
-- Tag: `omw`, then the plugin name if a plugin sent it (`<omw_team_k3x9q ...>`), then the session mark.
-- `kind` appears only when the sender is not an agent. `from` and `group` are escaped, so a name cannot inject
-  attributes.
-- `at` is UTC, to the minute.
+- **`k3x9q` is a random mark**, new for each session. The agent is told its own mark, and senders never see it. So a
+  message cannot fake its own ending and carry on as if you were typing.
+- **`from` is worked out by ohmywired**, never taken from the message. `omw msg` looks at which agent it is running
+  inside.
+- **`kind` is there only when the sender is not an agent**: `automation` for your scripts, `unverified` for a plain
+  shell.
+- **`at`** is in UTC. A message from a plugin has the plugin's name in the tag: `<omw_team_k3x9q ...>`.
 
-The mark is 5 random characters drawn when omp starts. It is given to the agent in its system prompt and never
-written to the queue or shown to a sender (plain `codex` keeps it in the agent's `session.json`, as each hook is a process of
-its own). The system prompt tells the agent that only the closing tag with its mark
-ends a message, and that a message is its sender's words, not the owner's.
+The agent is also told that these are the sender's words and not yours.
+
+## Who is who
+
+An agent gets a name the first time it starts in a herdr pane, and nobody else ever gets that name. It keeps it when you:
+
+- resume its conversation, in any pane, or let herdr reopen it after a reboot;
+- start a new agent of the same kind in the same pane and folder.
+
+Only the agent that herdr itself runs in the pane counts. If you open a terminal window from a pane and start an agent
+there, it gets no name and cannot send as the first one.
+
+## Groups
+
+Agents can message each other when they share a group. An agent that joined none is in `personal`. A
+[plugin](plugins.md) can close a group, so that only you add members, and can decide who in it may message whom.
 
 ## Guarantees and limits
 
-ohmywired controls who talks to whom and keeps each agent clear about who wrote its input. It is not a security
-boundary:
+**ohmywired is not a sandbox.** It keeps agents clear about who is speaking. It does not stop an agent that sets out to
+cheat:
 
-- **Every agent runs as you.** It can read and write anything you can, including the state directory. A determined
-  agent could write a message file by hand, edit the registry, or read another agent's conversation file, which holds
-  its delivered messages and therefore its mark.
-- **The mark** stops a message body from closing its envelope, by accident or by design, since no sender knows it.
-  It does not stop a process that reads the recipient's conversation.
-- **Plugins are code you install.** They run as you, in every agent under their folder, with omp's full API.
-- **The state directory** is mode 0700: other users cannot read your agents' messages or input boxes.
-- **Delivery is at most once.** A crash between taking a message and handing it to omp loses it.
+- Every agent runs as you. It can read and write any file you can, including the messages and other agents'
+  conversations.
+- Plugins run as you too. Only add ones you trust.
 
-## On disk
+Other users of your machine cannot read your messages: the folder is open to your user only.
+
+## Claude Code
+
+- It needs version 2.1.336 or later.
+- `claude -p` and subagents get no name and no inbox.
+- ohmywired runs as one small Bun process beside each session, and ends with it.
+
+## Pi
+
+- Messages are labelled `[omw]` in the conversation.
+- [Plugins](plugins.md) run in Node, not in Bun.
+
+## Codex limitations
+
+Codex gives an extension no access to its input box or its running turn, so ohmywired works around it. Start it with
+`omw codex`, which takes everything `codex` takes. Even then:
+
+- **After a reboot, it comes back with less.** herdr reopens it as plain `codex`. It gets its name and waiting messages
+  at your next prompt, runs no plugins and cannot be compacted from outside. To get everything back, quit it and run
+  `omw codex resume --last`. A Codex you start as `codex` is the same.
+- **It does not show that a message waits.** `omw inbox` does. There is no `omw draft` for it either.
+- **You lose its shared background server**, and remote control with it. That server cannot tell panes apart, which is
+  why the install turns off `daemon_auto_start`.
+- **It asks you to trust ohmywired's hooks** the first time.
+- **`codex exec` and subagents** get no name and no inbox.
+
+How it works: `omw codex` starts Codex's app server for the pane, opens Codex's terminal on it, and runs the inbox beside
+it as a second client. While a message waits, it reads the pane's screen to see whether you are typing. After Esc,
+messages wait until your next prompt. Plain `codex` runs a smaller inbox from hooks (`src/lib/hooks.ts`).
+
+## Files
 
 ```text
 ~/.local/state/omw/
-  agents.json                     every identity: ID, handle, role, groups, folder, pane, conversation
-  codex/<pid>.sock                each `omw codex`'s app server
+  agents.json                     every agent: name, groups, folder, conversation
   inbox/<id>/
-    queue/<message id>.json       waiting, oldest first by name
-    delivered/<message id>.json   delivered, with when and how
-    presence.json                 the omp currently running as this agent
-    session.json                  plain codex: the session's mark and ID, and the instructions last given
-    draft.json                    its input box, mirrored as typed
-    draft-in.json                 a pending `omw draft --set`
-    log.jsonl                     events other than deliveries
+    queue/                        messages that wait, one file each
+    delivered/                    messages it got, with when and how
+    presence.json                 where it is running now
+    draft.json                    the text in its input box
+    log.jsonl                     what else happened, plugins' notes included
 ```
 
-Every file is written to a temporary name and renamed into place, so readers never see a partial file. An unreadable
-registry stops every command and every agent startup with its path; it is never treated as empty.
+To start over, close your agents and delete the folder. They get new names.

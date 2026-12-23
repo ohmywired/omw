@@ -42,8 +42,8 @@ What runs depends on the agent:
 - **omp**: everything on this page, and all of omp's extension API.
 - **Pi**: the same, but in Node. Do not use `Bun`, and write `import.meta.dirname` for `import.meta.dir`.
 - **Claude Code and `omw codex`**: everything on this page. `pi` has only the events `agent_start`, `agent_end`,
-  `session_compact` and `session_switch`, which is enough for the examples below.
-- **Plain `codex`**: only `groups`, `admit`, `mint` and `prompt` ([why](how-it-works.md#plain-codex)).
+  `session_compact` and `session_switch`, which is enough for the examples below
+  ([some limitations apply to Codex](how-it-works.md#codex-limitations)).
 
 ## Everything a plugin can do
 
