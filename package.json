@@ -1,7 +1,7 @@
 {
   "name": "ohmywired",
   "private": true,
-  "license": "Apache-2.0",
+  "license": "MIT",
   "type": "module",
   "description": "Messaging between the AI agents on a machine, in groups: who may talk to whom, what each is doing, and whether input came from the owner or an agent.",
   "scripts": {

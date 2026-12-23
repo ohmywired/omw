@@ -58,4 +58,4 @@ Found a way for a message to pass for its reader's owner, or to leave its envelo
 [privately](https://github.com/ohmywired/omw/security/advisories/new), not in an issue.
 [What ohmywired does not protect against](docs/how-it-works.md#guarantees-and-limits).
 
-Contributions are licensed under [Apache-2.0](LICENSE).
+Contributions are licensed under [MIT](LICENSE).

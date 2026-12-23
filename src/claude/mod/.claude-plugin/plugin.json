@@ -2,5 +2,5 @@
   "name": "omw",
   "description": "Messages from your other coding agents (ohmywired)",
   "homepage": "https://ohmywired.com",
-  "license": "Apache-2.0"
+  "license": "MIT"
 }

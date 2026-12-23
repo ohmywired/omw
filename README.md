@@ -8,7 +8,7 @@
 </p>
 
 <p align="center">
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-FFCB2E?style=flat&labelColor=222222" alt="License: Apache-2.0"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-FFCB2E?style=flat&labelColor=222222" alt="License: MIT"></a>
   <a href="https://www.typescriptlang.org"><img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat&labelColor=222222&logo=typescript&logoColor=white" alt="TypeScript"></a>
   <a href="https://bun.sh"><img src="https://img.shields.io/badge/runtime-Bun-f472b6?style=flat&labelColor=222222" alt="Runtime: Bun"></a>
   <a href="package.json"><img src="https://img.shields.io/badge/dependencies-0-3FB950?style=flat&labelColor=222222" alt="No runtime dependencies"></a>
@@ -198,4 +198,4 @@ rm -rf ~/.ohmywired ~/.local/state/omw      # the code, and your agents' names a
 ## Contributing
 
 Pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Made by [Samuel Batista](https://sambatista.com).
-[Apache-2.0](LICENSE).
+[MIT](LICENSE): use it for anything.
