@@ -8,44 +8,12 @@ Pull requests are welcome. Keep them small, understand what you submit, and show
 - **A new feature, a new dependency, another agent, a change to when messages go in**: open an issue first and say what
   you want to do. It saves you work we would not merge.
 
-## Set up
-
-```sh
-bun i --ignore-scripts                          # dependencies only: does not touch your home folder
-bun run check                                   # types, then tests
-```
-
-Run this checkout's inbox in one agent, in a herdr pane:
-
-```sh
-omp --no-extensions -e src/omp/extension.ts
-pi --no-extensions -e src/pi/extension.ts
-bun src/cli.ts codex
-```
-
-For Claude Code, `bun src/cli.ts install --claude` points your Claude Code at this checkout. Tests write only to
-`.private/tmp/`.
-
-## Where things are
-
-| Where | What |
-|---|---|
-| `src/commands/` | The `omw` command, one file per subcommand |
-| `src/omp/extension.ts` | The inbox: identity, delivery, the envelope, the agent's instructions |
-| `src/pi/`, `src/claude/`, `src/codex/` | What fits that inbox to each agent |
-| `src/lib/bridge.ts` | Runs it beside an agent it cannot be loaded in: Claude Code, Codex |
-| `src/lib/plugins.ts` | The plugin API, documented in `docs/plugins.md` |
-| `src/lib/name.ts` | The command's name: write `omw` nowhere else in code |
-
 ## What we ask of a change
 
-- **It works, and you saw it work.** Passing checks are not enough. Run the agent, send the message, and write in the
-  pull request what you did and what happened. For a bug, reproduce it first.
-- **It has a test that fails without it.** `docs/how-it-works.md` and `docs/plugins.md` stay true to the code.
-- **It never touches unsent input, and never blurs who is speaking.** These two are the point of ohmywired.
-- **It fails loudly when it loads**, naming the bad value, and never takes the agent down.
-- **It adds no dependency** that Bun's or Node's own APIs can replace.
-- **Its words are plain and short**, in what the command prints and in the docs.
+- **You saw it work.** Passing checks are not enough. Run the agent, send the message, and write in the pull request what
+  you did and what happened. For a bug, reproduce it first.
+- **It follows [AGENTS.md](AGENTS.md)**: where things are, the rules for the code, and how to run and try it. It is
+  written for people as much as for agents, and your coding agent reads it by itself.
 
 ## Using AI
 
