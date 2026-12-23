@@ -16,8 +16,7 @@
 
 <!-- docs -->
 
-Your agents ask each other questions, answer and hand over work, with no copy-paste. **And they never touch what you are
-typing.**
+Your agents ask each other questions, answer and hand over work, with no copy-paste. **And they never interfere with your inputs.**
 
 ```text
 You          Remove the old /v1/invoices route. Check with the web agent first.
@@ -28,7 +27,7 @@ Codex        omw msg AgentDerek "Yes, in billing/export.ts. Let me move it."
 [Install](#install) · [How it works](docs/how-it-works.md) · [Plugins](docs/plugins.md) ·
 [Design choices](docs/design.md)
 
-## Your input is yours
+## Your input is sacred
 
 ![Claude Code with a half-typed prompt. Below it: 1 message from nightly-tests waiting.](docs/images/typing.png)
 
