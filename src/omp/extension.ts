@@ -208,8 +208,11 @@ export interface InboxContext {
 /** The part of omp's ExtensionAPI this uses. */
 export interface InboxPi {
   on(event: string, handler: (event: unknown, ctx: InboxContext) => unknown): void;
-  /** `deliverAs: 'aside'`: added at the agent's next step without stopping it (a `wait` ends); idle, it starts a turn. */
-  sendUserMessage(text: string, options?: { deliverAs?: 'aside' }): void;
+  /**
+   * `deliverAs: 'aside'`: added at the agent's next step without stopping it (a `wait` ends); idle, it starts a turn.
+   * Where the harness may refuse it later (bridge.ts), a promise, which then rejects.
+   */
+  sendUserMessage(text: string, options?: { deliverAs?: 'aside' }): void | Promise<void>;
 }
 
 export interface InboxOptions {
@@ -222,6 +225,14 @@ export interface InboxOptions {
   root?: string;
   /** Watchers and timers; off in tests, which call tick() themselves. */
   timers?: boolean;
+  /** The harness's process, when that is not this one (bridge.ts). */
+  pid?: number;
+  /** How long messages wait after the person stopped a turn, unless he sends something first; STOPPED_MS. */
+  stoppedMs?: number;
+  /** Whether the input box was read just now, where it is read only on demand (bridge.ts): one that was not is not free. */
+  seen?: () => boolean;
+  /** Its membership was read again: its instructions may differ. */
+  changed?: () => void;
   /** The herdr pane it runs in and that session's socket, for its presence; HERDR_PANE_ID and HERDR_SOCKET_PATH. */
   pane?: string | null;
   socket?: string | null;
@@ -255,6 +266,8 @@ export const INPUT_STALE_MS = 10 * 60_000;
 
 export function createInbox(pi: InboxPi, options: InboxOptions) {
   const root = options.root ?? inboxRoot();
+  const pid = options.pid ?? process.pid;
+  const stoppedMs = options.stoppedMs ?? STOPPED_MS;
   /** This session's mark: never written to the spool, never shown to a sender. */
   const mark = newMark();
   let ctx: InboxContext | null = null;
@@ -279,6 +292,8 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
   let stoppedAt = 0;
   /** Asides given and not taken in yet. */
   let unseen: Message[] = [];
+  /** The running turn refused an aside (it is being stopped): it gets no more. */
+  let refused = false;
   /** Asides whose turn ended before a step took them in, and when it ended; a turn starting clears them. */
   let stranded: { messages: Message[]; since: number } | null = null;
   /** Its membership as last read. */
@@ -292,7 +307,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
   let pluginStop = false;
   /** omp shut the session down: a start still finding the identity gives it back. */
   let ended = false;
-  const startTime = processStart(process.pid);
+  const startTime = processStart(pid);
 
   function paths() {
     return draftPaths(me!.id, root);
@@ -304,6 +319,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     if (!view || view === membership) return;
     membership = view;
     ctx!.ui.setStatus('agent', view.status);
+    options.changed?.();
   }
 
   function writeDraft(text: string) {
@@ -367,7 +383,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     writePresence(
       {
         id: me!.id,
-        pid: process.pid,
+        pid,
         ...(startTime ? { started: startTime } : {}),
         pane: options.pane !== undefined ? options.pane : process.env.HERDR_PANE_ID || null,
         socket: options.socket !== undefined ? options.socket : process.env.HERDR_SOCKET_PATH || null,
@@ -380,7 +396,13 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
 
   /** Whether the input lets a message in: empty, or untouched for INPUT_STALE_MS (the person is not at it). */
   function inputFree(text: string): boolean {
+    if (options.seen && !options.seen()) return false;
     return text.trim() === '' || Date.now() - textAt >= INPUT_STALE_MS;
+  }
+
+  /** Whether the person stopped the last turn and still has the floor. */
+  function personStopped(): boolean {
+    return stoppedAt !== 0 && Date.now() - stoppedAt < stoppedMs;
   }
 
   /** The rule: whether a message may wake the agent now. A sent message whose turn never started stops holding. */
@@ -394,11 +416,28 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     return false;
   }
 
-  /** Starts a turn with `text`; the next message waits for that turn to start. */
-  function wake(text: string) {
-    pi.sendUserMessage(text);
+  /**
+   * Starts a turn with `text`; the next message waits for that turn to start. `turnedDown` runs if the harness
+   * refuses it after all.
+   */
+  function wake(text: string, turnedDown?: () => void) {
+    const sent = pi.sendUserMessage(text);
     hold = 'sent';
     sentAt = Date.now();
+    sent?.catch((error: Error) => {
+      hold = 'none';
+      turnedDown?.();
+      ctx?.ui.notify(`inbox: ${error.message}`, 'error');
+    });
+  }
+
+  /** Puts back a message the harness refused: it is not in the conversation, and goes in again under the rule. */
+  function putBack(message: Message) {
+    unseen = unseen.filter((other) => other !== message);
+    if (stranded) stranded.messages = stranded.messages.filter((other) => other !== message);
+    if (!stranded?.messages.length) stranded = null;
+    requeue(me!.id, message.id, root);
+    reloadQueue();
   }
 
   /**
@@ -459,8 +498,12 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     }
     waiting = waiting.filter((other) => other.id !== message.id);
     try {
-      if (aside) pi.sendUserMessage(envelope(message, mark), { deliverAs: 'aside' });
-      else wake(envelope(message, mark));
+      if (aside) {
+        pi.sendUserMessage(envelope(message, mark), { deliverAs: 'aside' })?.catch(() => {
+          refused = true;
+          putBack(message);
+        });
+      } else wake(envelope(message, mark), () => putBack(message));
     } catch (error) {
       requeue(me!.id, message.id, root);
       reloadQueue();
@@ -481,7 +524,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     const text = syncDraft();
     const idle = ctx.isIdle();
     const free = inputFree(text);
-    const stopped = Date.now() - stoppedAt < STOPPED_MS;
+    const stopped = personStopped();
     // A plugin holding: everything waits.
     if (!holding()) {
       if (stranded && letsIn(idle, free, stopped) && Date.now() - stranded.since >= STRANDED_MS) {
@@ -491,7 +534,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
       if (waiting.length) {
         if (letsIn(idle, free, stopped)) deliver(waiting[0]!);
         // Working: every message goes in at its next step.
-        else if (!idle) for (const message of waiting.slice()) deliver(message, true);
+        else if (!idle && !refused) for (const message of waiting.slice()) deliver(message, true);
       }
     }
     const outside = outsideText !== null && text === outsideText && text.trim() !== '' ? OUTSIDE_LINE : undefined;
@@ -541,7 +584,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     const identity = await options.identify(context);
     if (!identity || me) return;
     if (ended) {
-      removePresence(identity.id, process.pid, root);
+      removePresence(identity.id, pid, root);
       return;
     }
     me = identity;
@@ -553,7 +596,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     const base: Omit<PluginInbox, 'envelope' | 'send'> = {
       agent,
       context: () => ctx!,
-      free: () => letsIn(ctx!.isIdle(), inputFree(syncDraft()), Date.now() - stoppedAt < STOPPED_MS),
+      free: () => letsIn(ctx!.isIdle(), inputFree(syncDraft()), personStopped()),
       abort: () => {
         if (ctx!.isIdle()) return;
         pluginStop = true;
@@ -588,7 +631,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     for (const timer of timers) clearInterval(timer);
     watchers = [];
     timers = [];
-    if (me) removePresence(me.id, process.pid, root);
+    if (me) removePresence(me.id, pid, root);
   }
 
   // Started without holding omp's startup up: finding the identity takes the registry's lock, and may ask herdr.
@@ -620,6 +663,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     ctx = context;
     // A new turn reads the whole conversation, stranded asides included.
     stranded = null;
+    refused = false;
     if (hold === 'sent') hold = 'running';
     if (me) present('working');
     guarded(false);
@@ -662,7 +706,10 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     return { systemPrompt: [...(event as { systemPrompt: string[] }).systemPrompt, ...systemPromptLines(mark, me.handle, view)] };
   });
 
-  return { started, tick, stop, mark };
+  /** Whether anything waits to go in: a message, or a plugin's. */
+  const wants = () => waiting.length > 0 || stranded !== null || holding();
+
+  return { started, tick, stop, mark, wants };
 }
 
 /** What identifyAgent needs from around it; tests give their own. */
@@ -680,6 +727,8 @@ export interface Surroundings {
   harness: string;
   /** Its process, when that is not this one (a hook's Codex): the agent it already runs as may be claimed again. */
   pid?: number;
+  /** Hooks run its inbox: nothing of ours runs in it while it is idle (hooks.ts). */
+  hooks?: boolean;
 }
 
 /**
@@ -696,6 +745,7 @@ export async function identifyAgent(ctx: Pick<InboxContext, 'sessionManager'>, a
   const workspace = env.HERDR_WORKSPACE_ID || null;
   let label: Promise<string | undefined> | undefined;
   const start: StartInfo = {
+    harness: around.harness,
     folder: around.folder,
     env,
     pane,
@@ -716,7 +766,7 @@ export async function identifyAgent(ctx: Pick<InboxContext, 'sessionManager'>, a
       claimed: (entry) => {
         const started = processStart(pid);
         writePresence(
-          { id: entry.id, pid, ...(started ? { started } : {}), pane, socket, state: 'idle', at: new Date().toISOString() },
+          { id: entry.id, pid, ...(started ? { started } : {}), ...(around.hooks ? { hooks: true } : {}), pane, socket, state: 'idle', at: new Date().toISOString() },
           around.root,
         );
       },

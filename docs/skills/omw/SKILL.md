@@ -31,7 +31,7 @@ message any agent you share a group with. Your handle and groups are in your sys
 | `omw join <group>` | Join a group (created on first join). |
 | `omw leave <group>` | Leave a group. In no group, you are in `personal`. |
 | `omw inbox` | Recent messages in your groups: sender, recipient, how each was delivered, what is waiting and why. |
-| `omw draft <handle>` | Another agent's unsent input (rarely needed; not in Codex or Claude Code). |
+| `omw draft <handle>` | Another agent's unsent input (rarely needed; not in Codex). |
 
 ## How to work with other agents
 

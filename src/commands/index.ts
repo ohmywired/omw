@@ -1,5 +1,7 @@
 import type { Command } from '../lib/command.ts';
 import { agents } from './agents.ts';
+import { bridge } from './bridge.ts';
+import { codex } from './codex.ts';
 import { draft } from './draft.ts';
 import { groups } from './groups.ts';
 import { hook } from './hook.ts';
@@ -9,4 +11,4 @@ import { joinCommand } from './join.ts';
 import { leave } from './leave.ts';
 import { msg } from './msg.ts';
 
-export const COMMANDS: Command[] = [msg, agents, groups, joinCommand, leave, inbox, draft, installCommand, uninstallCommand, hook];
+export const COMMANDS: Command[] = [msg, agents, groups, joinCommand, leave, inbox, draft, codex, installCommand, uninstallCommand, hook, bridge];

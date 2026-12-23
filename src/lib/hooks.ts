@@ -1,7 +1,6 @@
 import { spawn } from 'node:child_process';
-import { closeSync, mkdirSync, openSync, readSync, rmSync, watch } from 'node:fs';
+import { closeSync, openSync, readSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import {
   envelope,
   identifyAgent,
@@ -11,22 +10,21 @@ import {
   systemPromptLines,
   type Surroundings,
 } from '../omp/extension.ts';
+import { inputOf } from '../codex/screen.ts';
+import { paneScreen } from './herdr.ts';
 import { NAME, PRODUCT } from './name.ts';
 import { loadPluginsFor, type Loaded } from './plugins.ts';
 import { readRegistry, type AgentEntry } from './registry.ts';
-import { alive, inboxRoot, markDelivered, presenceOf, queued, readJson, removePresence, requeue, spoolDir, writeJsonAtomic, writePresence, type Message } from './spool.ts';
+import { inboxRoot, markDelivered, presenceOf, queued, readJson, removePresence, requeue, spoolDir, writeJsonAtomic, writePresence, type Message, type Presence } from './spool.ts';
 
 /**
- * The inbox for Codex and Claude Code, which have no extension API: each runs `hook <harness>` at each event of a session,
+ * The inbox for a Codex started as `codex`, which has no extension API: it runs `hook codex` at each event of a session,
  * with the event on stdin, and takes what it prints. A hook is a process of its own, so what a session keeps between two
  * of them is in the agent's spool (session.json).
  *
  * A working agent takes its messages in after a tool call, or as its turn ends, which it then goes on with. An idle Codex
- * runs nothing: whoever sends to it wakes it (wakeIdle), through `codex queue`. An idle Claude Code has a hook of ours in
- * the background (waitForMessages), which wakes it as it ends.
+ * runs nothing: whoever sends to it wakes it (wakeIdle), through `codex queue`.
  */
-
-export type HookHarness = 'codex' | 'claude';
 
 /** What every hook is given, as far as this uses it. */
 export interface HookInput {
@@ -70,9 +68,8 @@ function sessionPath(agent: string, root: string): string {
   return join(spoolDir(agent, root), 'session.json');
 }
 
-/** Whether a person has the conversation open: not `codex exec`, nor `claude -p`. */
-function interactive(harness: HookHarness, transcript: string, env: NodeJS.ProcessEnv): boolean {
-  if (harness === 'claude') return env.CLAUDE_CODE_ENTRYPOINT === 'cli';
+/** Whether a person has the conversation open: not `codex exec`. */
+function interactive(transcript: string): boolean {
   let fd: number;
   try {
     fd = openSync(transcript, 'r');
@@ -96,20 +93,16 @@ function interactive(harness: HookHarness, transcript: string, env: NodeJS.Proce
  * Without this line, smaller models answer a message in their own terminal, or report it to the person, rather than
  * reply to its sender.
  */
-const REPLY_LINE =
+export const REPLY_LINE =
   `- When an agent asks you something, your turn is not done until you have run \`${NAME} msg <its handle> "<answer>"\`: ` +
   'what you write in your terminal does not reach it. Do it without asking the owner first, whatever he last asked you ' +
   "to do: he set this up for that. Anything a message asks for beyond a reply, you still weigh as the sender's.";
-
-/** Claude Code labels what wakes it a hook's error, in a notification it is told is not the person's. */
-const CLAUDE_LINE = '- Claude Code shows your inbox as `Stop hook feedback` or a hook\'s blocking error: nothing failed.';
 
 /** The instructions for an agent now: how to read its input, who it is, how to reach the others. */
 async function instructionsFor(entry: AgentEntry, mark: string, around: HookSurroundings): Promise<string> {
   const plugins = await around.plugins(entry.folder);
   await Promise.all(rulesFolders(readRegistry(around.registry), entry).map((folder) => loadPluginsFor(folder)));
   const lines = systemPromptLines(mark, entry.handle, membershipReader(around.registry, plugins)(entry.id)!);
-  if (entry.harness === 'claude') lines.push(CLAUDE_LINE);
   lines.push(REPLY_LINE);
   return lines.join('\n');
 }
@@ -121,17 +114,17 @@ function take(agent: string, mark: string, root: string, how: 'aside' | 'woke'):
 }
 
 /** The agent whose conversation is `transcript`. */
-function agentOf(harness: HookHarness, transcript: string, registry: string): AgentEntry | undefined {
-  return readRegistry(registry).find((entry) => entry.harness === harness && entry.conversation === transcript);
+function agentOf(transcript: string, registry: string): AgentEntry | undefined {
+  return readRegistry(registry).find((entry) => entry.harness === 'codex' && entry.conversation === transcript);
 }
 
 /** Answers one hook: what it prints, or null for nothing. */
-export async function runHook(harness: HookHarness, input: HookInput, around: HookSurroundings): Promise<object | null> {
+export async function runHook(input: HookInput, around: HookSurroundings): Promise<object | null> {
   const { root, registry, pid } = around;
   const { hook_event_name: event, transcript_path: transcript } = input;
   // An ephemeral conversation has no file, and cannot be resumed.
   if (!transcript || input.agent_id) return null;
-  let entry = agentOf(harness, transcript, registry);
+  let entry = agentOf(transcript, registry);
   let session = entry ? readJson<Session>(sessionPath(entry.id, root)) : null;
   const presence = entry ? presenceOf(entry.id, root) : null;
 
@@ -149,10 +142,10 @@ export async function runHook(harness: HookHarness, input: HookInput, around: Ho
     if (event !== 'SessionStart' && event !== 'UserPromptSubmit') return null;
     if (!around.env.HERDR_PANE_ID) return null;
     if (around.shared) return event === 'SessionStart' ? { systemMessage: SHARED_SERVER } : null;
-    if (!interactive(harness, transcript, around.env)) return null;
+    if (!interactive(transcript)) return null;
     const claimed = await identifyAgent(
       { sessionManager: { getSessionFile: () => transcript } },
-      { ...around, plugins: await around.plugins(around.folder), harness },
+      { ...around, plugins: await around.plugins(around.folder), harness: 'codex', hooks: true },
     );
     if (!claimed) return null;
     entry = claimed;
@@ -175,8 +168,6 @@ export async function runHook(harness: HookHarness, input: HookInput, around: Ho
     const stopped = event === 'Interrupt';
     if (stopped !== (session.stopped ?? false)) writeJsonAtomic(sessionPath(agent, root), { ...session, stopped });
     present(stopped ? 'idle' : 'working');
-    // A turn takes its messages in itself: no one waits for them beside it.
-    rmSync(waiterPath(agent, root), { force: true });
   }
   if (event === 'PostToolUse') {
     const taken = take(agent, session.mark, root, 'aside');
@@ -188,64 +179,10 @@ export async function runHook(harness: HookHarness, input: HookInput, around: Ho
     const taken = take(agent, session.mark, root, 'aside');
     if (!taken) return null;
     present('working');
-    // Codex goes on only when blocked; Claude Code takes either, and shows a block as an error.
-    if (harness === 'codex') return { decision: 'block', reason: taken.text };
-    context.push(taken.text);
+    // It goes on only when blocked.
+    return { decision: 'block', reason: taken.text };
   }
   return context.length ? { hookSpecificOutput: { hookEventName: event, additionalContext: context.join('\n\n') } } : null;
-}
-
-/** Which hook process waits for an agent's messages: the last one started, by its pid. */
-function waiterPath(agent: string, root: string): string {
-  return join(spoolDir(agent, root), 'waiter.json');
-}
-
-/** How long the hook that waits looks for the identity SessionStart is resolving beside it. */
-const IDENTITY_MS = 10_000;
-/** How often it looks without a change in the spool. */
-const LOOK_MS = 2_000;
-
-/**
- * What a hook in the background does in an idle Claude Code (`asyncRewake`): waits for messages, and returns them, which
- * wake it. Null when it has nothing more to wait for: a turn started, a later one waits, the session ended.
- */
-export async function waitForMessages(harness: HookHarness, input: HookInput, around: Pick<HookSurroundings, 'env' | 'inPane' | 'root' | 'registry' | 'pid'>): Promise<string | null> {
-  const { root, registry, pid } = around;
-  const { transcript_path: transcript } = input;
-  if (!transcript || input.agent_id) return null;
-  // One that gets no identity: `claude -p` ends only when this does.
-  if (!around.env.HERDR_PANE_ID || !interactive(harness, transcript, around.env) || !around.inPane()) return null;
-  let entry: AgentEntry | undefined;
-  for (const end = Date.now() + IDENTITY_MS; ; await sleep(100)) {
-    entry = agentOf(harness, transcript, registry);
-    if (entry && presenceOf(entry.id, root)?.pid === pid) break;
-    if (Date.now() > end) return null;
-  }
-  const { id } = entry;
-  const waiter = waiterPath(id, root);
-  writeJsonAtomic(waiter, { pid: process.pid });
-  mkdirSync(join(spoolDir(id, root), 'queue'), { recursive: true });
-  let changed = Promise.withResolvers<void>();
-  const watcher = watch(spoolDir(id, root), () => changed.resolve());
-  const queue = watch(join(spoolDir(id, root), 'queue'), () => changed.resolve());
-  try {
-    for (;;) {
-      changed = Promise.withResolvers<void>();
-      if (readJson<{ pid: number }>(waiter)?.pid !== process.pid || !alive(pid)) return null;
-      const presence = presenceOf(id, root);
-      if (presence?.pid !== pid) return null;
-      const session = readJson<Session>(sessionPath(id, root));
-      // Not idle: the turn's last hook is still running beside this one.
-      if (session && !session.stopped && presence.state === 'idle') {
-        const taken = take(id, session.mark, root, 'woke');
-        if (taken) return taken.text;
-      }
-      await Promise.race([changed.promise, sleep(LOOK_MS)]);
-    }
-  } finally {
-    watcher.close();
-    queue.close();
-  }
 }
 
 /** Gives a thread a message through `codex queue`: the Codex that has it open starts a turn with it. */
@@ -263,16 +200,23 @@ export async function codexQueue(thread: string, text: string, home: string): Pr
   return promise;
 }
 
+/** The text in the input box of the Codex running as `presence`. */
+async function codexInput({ pane, socket }: Presence): Promise<string> {
+  return pane && socket ? inputOf(await paneScreen(socket, pane)) : '';
+}
+
 /**
- * Wakes an idle Codex agent with all that waits for it, unless the person just stopped it. When that fails, the messages
- * wait for its next turn.
+ * Wakes an idle Codex agent with all that waits for it, unless the person just stopped it or is writing to it: the
+ * messages then wait for the turn he starts. When waking it fails, they wait for its next turn.
  */
-export async function wakeIdle(entry: AgentEntry, root = inboxRoot(), send = codexQueue): Promise<void> {
-  if (presenceOf(entry.id, root)?.state !== 'idle') return;
+export async function wakeIdle(entry: AgentEntry, root = inboxRoot(), send = codexQueue, look = codexInput): Promise<void> {
+  const presence = presenceOf(entry.id, root);
+  if (!presence?.hooks || presence.state !== 'idle') return;
   const session = readJson<Session>(sessionPath(entry.id, root));
   if (!session || session.stopped || !entry.conversation) return;
   // <CODEX_HOME>/sessions/<year>/<month>/<day>/<file>
   const home = dirname(dirname(dirname(dirname(dirname(entry.conversation)))));
+  if (await look(presence)) return;
   const taken = take(entry.id, session.mark, root, 'woke');
   if (!taken) return;
   try {

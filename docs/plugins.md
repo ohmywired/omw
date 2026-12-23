@@ -16,8 +16,9 @@ Plugins run as you, in every agent under their folder:
 - **omp**: everything below, with omp's full API.
 - **Pi**: the same, with Pi's API adapted to omp's. Pi runs on Node, so do not use `Bun` or `import.meta.dir` (use
   `import.meta.dirname`).
-- **Claude Code and Codex**: `groups`, `admit`, `mint` and `prompt`, but not `extension` or `status`
-  ([why](how-it-works.md#codex-and-claude-code)).
+- **Claude Code and `omw codex`**: everything below. `pi` has the events `agent_start`, `agent_end`,
+  `session_compact` and `session_switch`, and `inbox.context()` has what is listed below: all that the examples here use.
+- **Plain `codex`**: `groups`, `admit`, `mint` and `prompt` only ([why](how-it-works.md#plain-codex)).
 
 ```ts
 export default {
@@ -31,8 +32,8 @@ export default {
     },
   },
 
-  // As an omp starts in a herdr pane: false keeps it out (no identity, no inbox, never listed). A plugin that throws
-  // here leaves that omp without an inbox, and says so above its editor; omp itself runs on.
+  // As an agent starts in a herdr pane: false keeps it out (no identity, no inbox, never listed). A plugin that throws
+  // here leaves that agent without an inbox, and says so; the agent itself runs on.
   async admit(start) { return true; },
 
   // For an agent minted now (never seen before): its role (its handle's prefix, its role in policies) and first groups.
@@ -44,7 +45,7 @@ export default {
   // Lines for its system prompt, after ohmywired's own.
   prompt(agent) { return ['Your project is the billing rewrite.']; },
 
-  // Runs in the agent's omp, with omp's extension API (`pi`) and the agent's inbox: register your own handlers there.
+  // Runs beside the agent, with omp's extension API (`pi`) and the agent's inbox: register your own handlers there.
   extension(pi, inbox) {
     return {
       // Offered each message sent with data (`omw msg <agent> --data '<json>' "<text>"`) as soon as the inbox reads it,
@@ -64,8 +65,8 @@ export default {
 
 What the hooks get:
 
-- `start`: `{ folder, env, pane, socket, workspace, spaceLabel() }`: omp's starting folder, its environment, its herdr
-  pane, socket and workspace id. `spaceLabel()` asks herdr for the workspace label once, on demand: undefined if herdr
+- `start`: `{ harness, folder, env, pane, socket, workspace, spaceLabel() }`: `omp`, `pi`, `claude` or `codex`, its
+  starting folder, its environment, its herdr pane, socket and workspace id. `spaceLabel()` asks herdr for the workspace label once, on demand: undefined if herdr
   has no such workspace, throws if herdr does not answer within 5 seconds.
 - `agent`: its registry entry: `{ id, handle, role, groups, folder, pane, session, conversation }`.
 - `inbox`, for one agent:

@@ -1,10 +1,10 @@
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, rmdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { delimiter, dirname, join } from 'node:path';
 import { parseOptions, type Command } from '../lib/command.ts';
-import type { HookHarness } from '../lib/hooks.ts';
 import { NAME } from '../lib/name.ts';
 import { writeJsonAtomic } from '../lib/spool.ts';
-import { binDir, claudeDir, codexDir, ENTRY, EXTENSION, ompAgentDir, PI_EXTENSION, piAgentDir, SKILLS, stateDir, tilde } from '../lib/paths.ts';
+import { binDir, CLAUDE_MOD, claudeDir, codexDir, ENTRY, EXTENSION, ompAgentDir, PI_EXTENSION, piAgentDir, SKILLS, stateDir, tilde } from '../lib/paths.ts';
 
 const USAGE = '[--codex] [--claude] [--no-extension] [--force]';
 
@@ -51,8 +51,6 @@ export function skillText(skill: string): string {
 
 /** The events our hook runs at, each with its timeout in seconds. */
 const HOOK_EVENTS = { SessionStart: 10, UserPromptSubmit: 10, PostToolUse: 10, Stop: 10, Interrupt: 3, SessionEnd: 3 };
-/** The hook that waits in an idle Claude Code may wait 23 days: a longer one overflows a timer of milliseconds. */
-const WAIT_SECONDS = 2_000_000;
 
 /** Our commands an agent may run without being asked. */
 const AGENT_COMMANDS = ['msg', 'agents', 'groups', 'join', 'leave', 'inbox', 'draft'];
@@ -61,60 +59,96 @@ interface HookCommand {
   type: string;
   command?: string;
   timeout?: number;
-  asyncRewake?: boolean;
 }
 
-/** The part of Codex's hooks.json and Claude Code's settings.json this changes. */
+/** The part of Codex's hooks.json this changes. */
 interface HooksFile {
   hooks?: Record<string, { hooks: HookCommand[] }[]>;
+}
+
+/** The part of Claude Code's settings.json this changes. */
+interface SettingsFile {
   permissions?: { allow?: string[] };
 }
 
 /** Whether a hook's command is ours. */
 function isOurs(command: string | undefined): boolean {
-  return command !== undefined && new RegExp(`\\b${NAME}(\\.cmd)?["']? hook (codex|claude)( wait)?$`).test(command);
+  return command !== undefined && new RegExp(`\\b${NAME}(\\.cmd)?["']? hook codex$`).test(command);
 }
 
 /**
- * Puts our hooks (`command`) in Codex's hooks.json or Claude Code's settings.json, or takes them out (null); everything
- * else stays. The file is the person's own, so it is changed only as asked. For Claude Code, also the hook that waits,
- * and the permission to run our commands. Returns the line saying what was done, null when there was nothing to do.
+ * Changes a JSON file that is the person's own, only as `change` does; what it leaves the same is not written. `on` says
+ * whether ours goes in or comes out. Returns the line saying what was done, null when there was nothing to take out.
  */
-export function placeHooks(path: string, harness: HookHarness, command: string | null): string | null {
+function editJson<T extends object>(path: string, on: boolean, what: string, change: (before: T) => T): string | null {
   const text = existsSync(path) ? readFileSync(path, 'utf8') : null;
-  if (text === null && command === null) return null;
-  const before = JSON.parse(text ?? '{}') as HooksFile;
-  const hooks: NonNullable<HooksFile['hooks']> = {};
-  for (const [event, groups] of Object.entries(before.hooks ?? {})) {
-    const kept = groups.filter((group) => !group.hooks.some((hook) => isOurs(hook.command)));
-    if (kept.length || !groups.length) hooks[event] = kept;
-  }
-  if (command !== null) {
-    for (const [event, timeout] of Object.entries(HOOK_EVENTS)) {
-      const ours: HookCommand[] = [{ type: 'command', command, timeout }];
-      if (harness === 'claude' && (event === 'SessionStart' || event === 'Stop')) {
-        ours.push({ type: 'command', command: `${command} wait`, timeout: WAIT_SECONDS, asyncRewake: true });
-      }
-      (hooks[event] ??= []).push({ hooks: ours });
-    }
-  }
-  const after: HooksFile = { ...before };
-  // What we leave empty we take away: it was ours.
-  if (Object.keys(hooks).length) after.hooks = hooks;
-  else delete after.hooks;
-  if (harness === 'claude') {
-    const rules = AGENT_COMMANDS.map((name) => `Bash(${NAME} ${name}:*)`);
-    const allow = (before.permissions?.allow ?? []).filter((rule) => !rules.includes(rule));
-    if (command !== null) allow.push(...rules);
-    const { allow: _, ...permissions } = before.permissions ?? {};
-    if (allow.length) after.permissions = { ...permissions, allow };
-    else if (Object.keys(permissions).length) after.permissions = permissions;
-    else delete after.permissions;
-  }
-  if (JSON.stringify(after) === JSON.stringify(before)) return command === null ? null : `unchanged  ${tilde(path)}`;
+  if (text === null && !on) return null;
+  const before = JSON.parse(text ?? '{}') as T;
+  const after = change(before);
+  if (JSON.stringify(after) === JSON.stringify(before)) return on ? `unchanged  ${tilde(path)}` : null;
   mkdirSync(dirname(path), { recursive: true });
   writeJsonAtomic(text === null ? path : realpathSync(path), after);
-  return command === null ? `removed    ${NAME}'s hooks from ${tilde(path)}` : `wrote      ${tilde(path)}`;
+  return on ? `wrote      ${tilde(path)}` : `removed    ${NAME}'s ${what} from ${tilde(path)}`;
+}
+
+/** Puts our hooks (`command`) in Codex's hooks.json, or takes them out (null). */
+export function placeHooks(path: string, command: string | null): string | null {
+  return editJson<HooksFile>(path, command !== null, 'hooks', (before) => {
+    const hooks: NonNullable<HooksFile['hooks']> = {};
+    for (const [event, groups] of Object.entries(before.hooks ?? {})) {
+      const kept = groups.filter((group) => !group.hooks.some((hook) => isOurs(hook.command)));
+      if (kept.length || !groups.length) hooks[event] = kept;
+    }
+    if (command !== null) {
+      for (const [event, timeout] of Object.entries(HOOK_EVENTS)) (hooks[event] ??= []).push({ hooks: [{ type: 'command', command, timeout }] });
+    }
+    // What we leave empty we take away: it was ours.
+    const { hooks: _, ...rest } = before;
+    return Object.keys(hooks).length ? { ...before, hooks } : rest;
+  });
+}
+
+/** Lets a Claude Code agent run our commands without asking, in its settings.json, or takes that out. */
+export function placePermissions(path: string, on: boolean): string | null {
+  return editJson<SettingsFile>(path, on, 'permissions', (before) => {
+    const rules = AGENT_COMMANDS.map((name) => `Bash(${NAME} ${name}:*)`);
+    const allow = (before.permissions?.allow ?? []).filter((rule) => !rules.includes(rule));
+    if (on) allow.push(...rules);
+    const { allow: _, ...others } = before.permissions ?? {};
+    const permissions = allow.length ? { ...others, allow } : others;
+    const { permissions: __, ...rest } = before;
+    return Object.keys(permissions).length ? { ...before, permissions } : rest;
+  });
+}
+
+/** The first Claude Code whose mods can hold a process open (`$.process.open`). */
+const CLAUDE_SINCE = [2, 1, 336];
+
+/** Why this Claude Code cannot run the mod, or null. One that does not answer is not judged. */
+export function claudeProblem(version: string): string | null {
+  const found = /^(\d+)\.(\d+)\.(\d+)/.exec(version);
+  if (!found) return null;
+  for (let index = 0; index < CLAUDE_SINCE.length; index++) {
+    const part = Number(found[index + 1]);
+    if (part > CLAUDE_SINCE[index]!) return null;
+    if (part < CLAUDE_SINCE[index]!) return `Claude Code ${found[0]} is too old for ${NAME}: run \`claude update\` (needs ${CLAUDE_SINCE.join('.')} or later).`;
+  }
+  return null;
+}
+
+/** The mod's files as Claude Code reads them: this checkout's, marked as ours, starting the inbox of this checkout. */
+export function modFiles(folder: string): [string, string][] {
+  const read = (...path: string[]) => readFileSync(join(CLAUDE_MOD, ...path), 'utf8');
+  const marked = (text: string) => {
+    const manifest = JSON.parse(text) as { description: string };
+    return `${JSON.stringify({ ...manifest, description: `${manifest.description}, ${MARK}` }, null, 2)}\n`;
+  };
+  const command = JSON.stringify([process.execPath, ENTRY, 'bridge', 'claude']);
+  return [
+    [join(folder, '.claude-plugin', 'plugin.json'), marked(read('.claude-plugin', 'plugin.json'))],
+    [join(folder, 'hooks', 'hooks.json'), marked(read('hooks', 'hooks.json'))],
+    [join(folder, 'hooks', 'register.js'), `// ${MARK}: edit it in ${CLAUDE_MOD}.\n${read('hooks', 'register.js').replace("['__COMMAND__']", command)}`],
+  ];
 }
 
 /** Codex runs commands in a sandbox that hides other processes and the state folder: ours run outside it. */
@@ -155,7 +189,7 @@ function targets(platform: NodeJS.Platform) {
   const codex = codexDir();
   const claude = claudeDir();
   return {
-    claude: { hooks: join(claude, 'settings.json'), skill: join(claude, 'skills', NAME, 'SKILL.md') },
+    claude: { settings: join(claude, 'settings.json'), mod: join(claude, 'skills', `${NAME}-inbox`), skill: join(claude, 'skills', NAME, 'SKILL.md') },
     codex: {
       hooks: join(codex, 'hooks.json'),
       rules: join(codex, 'rules', `${NAME}.rules`),
@@ -171,7 +205,7 @@ function targets(platform: NodeJS.Platform) {
  * PATH, then in the folders of omp and Pi, where they exist, a file loading the extension (every omp or Pi loads it)
  * and the skills. Run again, it changes only what is not already so; it never replaces a file that is not its own,
  * unless forced. Which omps it serves beside another inbox extension is a plugin's `admit`. Linux, macOS and Windows
- * alike. With `codex`, also Codex's hooks, rules and skill; with `claude`, Claude Code's hooks,
+ * alike. With `codex`, also Codex's hooks, rules and skill; with `claude`, Claude Code's mod,
  * permissions and skill.
  */
 export function install(
@@ -195,17 +229,21 @@ export function install(
   if (options.codex) {
     steps.push([where.codex.rules, CODEX_RULES], [where.codex.skill, skillText(join(SKILLS, NAME, 'SKILL.md'))]);
   }
-  if (options.claude) steps.push([where.claude.skill, skillText(join(SKILLS, NAME, 'SKILL.md'))]);
+  if (options.claude) {
+    const problem = claudeProblem(spawnSync('claude', ['--version'], { encoding: 'utf8', shell: platform === 'win32' }).stdout ?? '');
+    if (problem) return { lines, failed: problem };
+    steps.push(...modFiles(where.claude.mod), [where.claude.skill, skillText(join(SKILLS, NAME, 'SKILL.md'))]);
+  }
   for (const [target, content, mode] of steps) {
     const done = place(target, content, options.force, mode);
     if ('failed' in done) return { lines, failed: done.failed };
     lines.push(done.line);
   }
   if (options.codex) {
-    lines.push(placeHooks(where.codex.hooks, 'codex', `"${where.command}" hook codex`)!);
+    lines.push(placeHooks(where.codex.hooks, `"${where.command}" hook codex`)!);
     lines.push('Codex: run `codex features disable daemon_auto_start`, start codex, and trust the hooks when it asks.');
   }
-  if (options.claude) lines.push(placeHooks(where.claude.hooks, 'claude', `"${where.command}" hook claude`)!);
+  if (options.claude) lines.push(placePermissions(where.claude.settings, true)!);
   // The agents' messages and input boxes: readable by their owner only (Windows: the profile folder's own rights).
   const state = stateDir();
   mkdirSync(state, { recursive: true, mode: 0o700 });
@@ -214,7 +252,7 @@ export function install(
   if (!onPath) lines.push(`Warning: ${tilde(bin)} is not in your PATH.`);
   // `bun i` runs this without options: a person with Claude Code or Codex learns here what turns them on.
   for (const harness of ['claude', 'codex'] as const) {
-    if (!options[harness] && !existsSync(where[harness].skill) && existsSync(dirname(where[harness].hooks))) {
+    if (!options[harness] && !existsSync(where[harness].skill) && existsSync(harness === 'claude' ? claudeDir() : codexDir())) {
       lines.push(`${harness === 'claude' ? 'Claude Code' : 'Codex'} is here but not set up: ${NAME} install --${harness}`);
     }
   }
@@ -228,12 +266,10 @@ export function install(
 export function uninstall(platform: NodeJS.Platform = process.platform): string[] {
   const where = targets(platform);
   const skills = [...where.harnesses.flatMap((harness) => harness.skills), { name: NAME, path: where.codex.skill }, { name: NAME, path: where.claude.skill }];
-  const files = [where.command, where.codex.rules, ...where.harnesses.map((harness) => harness.extension), ...skills.map((skill) => skill.path)];
+  const mod = modFiles(where.claude.mod).map(([path]) => path);
+  const files = [where.command, where.codex.rules, ...mod, ...where.harnesses.map((harness) => harness.extension), ...skills.map((skill) => skill.path)];
   const lines: string[] = [];
-  for (const harness of ['codex', 'claude'] as const) {
-    const unhooked = placeHooks(where[harness].hooks, harness, null);
-    if (unhooked) lines.push(unhooked);
-  }
+  for (const line of [placeHooks(where.codex.hooks, null), placePermissions(where.claude.settings, false)]) if (line) lines.push(line);
   for (const path of files) {
     if (!existsSync(path)) continue;
     if (!readFileSync(path, 'utf8').includes(MARK)) {
@@ -243,9 +279,9 @@ export function uninstall(platform: NodeJS.Platform = process.platform): string[
     rmSync(path);
     lines.push(`removed    ${tilde(path)}`);
   }
-  for (const skill of skills) {
+  for (const folder of [...skills.map((skill) => dirname(skill.path)), ...mod.map((path) => dirname(path)), where.claude.mod]) {
     try {
-      rmdirSync(dirname(skill.path));
+      rmdirSync(folder);
     } catch {
       // Not empty, or gone: left as it is.
     }
@@ -270,7 +306,7 @@ export const uninstallCommand: Command = {
 
 export const installCommand: Command = {
   name: 'install',
-  summary: 'Installs the command, the omp and Pi extensions and the skills (bun i runs it); --codex and --claude add hooks for those',
+  summary: 'Installs the command, the omp and Pi extensions and the skills (bun i runs it); --codex and --claude set those up',
   usage: USAGE,
   async run(args) {
     const parsed = parseOptions(args, [], ['no-extension', 'force', 'codex', 'claude']);

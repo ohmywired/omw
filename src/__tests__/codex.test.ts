@@ -3,6 +3,9 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import { join } from 'node:path';
 import { placeHooks } from '../commands/install.ts';
 import { lastWords } from '../lib/conversation.ts';
+import { besideCodex, serverArgs, type Client } from '../codex/launch.ts';
+import { inputOf } from '../codex/screen.ts';
+import type { Bridge, BridgeOptions } from '../lib/bridge.ts';
 import { runHook, SHARED_SERVER, wakeIdle, type HookSurroundings } from '../lib/hooks.ts';
 import { editGroups, readRegistry } from '../lib/registry.ts';
 import { delivered, presenceOf, queued, queueMessage, type Sender } from '../lib/spool.ts';
@@ -33,7 +36,7 @@ afterEach(() => rmSync(root, { recursive: true, force: true }));
 
 const GEORGE: Sender = { kind: 'agent', from: 'AgentGeorge', fromId: 'omw_george', fromGroup: 'personal' };
 const run = (event: string, file: string = transcript, thread = 't1') =>
-  runHook('codex', { hook_event_name: event, session_id: thread, transcript_path: file }, around) as Promise<{
+  runHook({ hook_event_name: event, session_id: thread, transcript_path: file }, around) as Promise<{
     decision?: string;
     reason?: string;
     systemMessage?: string;
@@ -87,6 +90,9 @@ test('an idle Codex is woken by the sender with all that waits; not while it wor
   await expect(wakeIdle(me(), around.root, () => Promise.reject(new Error('no codex')))).rejects.toThrow('no codex');
   expect(queued(me().id, around.root)).toHaveLength(2);
   expect(presenceOf(me().id, around.root)!.state).toBe('idle');
+  // He is writing to it: they wait.
+  await wakeIdle(me(), around.root, queue, async () => 'half a thought');
+  expect(sent).toEqual([]);
   await wakeIdle(me(), around.root, queue);
   expect(sent).toEqual([['t1', expect.stringMatching(/\ntwo\n[^]*\nthree\n/), join(root, 'home')]]);
   expect(delivered(me().id, around.root).map((message) => message.delivered?.how)).toEqual(['aside', 'woke', 'woke']);
@@ -119,14 +125,14 @@ test("Codex's hooks.json keeps the person's own hooks, with ours added once and 
   const theirs = { hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'bash herdr.sh session', timeout: 10 }] }] } };
   writeFileSync(path, JSON.stringify(theirs));
   const command = '"/home/u/.local/bin/omw" hook codex';
-  expect(placeHooks(path, 'codex', command)).toStartWith('wrote ');
+  expect(placeHooks(path, command)).toStartWith('wrote ');
   const once = readFileSync(path, 'utf8');
   expect(JSON.parse(once).hooks.SessionStart).toHaveLength(2);
-  expect(placeHooks(path, 'codex', command)).toStartWith('unchanged ');
+  expect(placeHooks(path, command)).toStartWith('unchanged ');
   expect(readFileSync(path, 'utf8')).toBe(once);
-  expect(placeHooks(path, 'codex', null)).toStartWith('removed ');
+  expect(placeHooks(path, null)).toStartWith('removed ');
   expect(JSON.parse(readFileSync(path, 'utf8'))).toEqual(theirs);
-  expect(placeHooks(join(root, 'none.json'), 'codex', null)).toBeNull();
+  expect(placeHooks(join(root, 'none.json'), null)).toBeNull();
   expect(existsSync(join(root, 'none.json'))).toBe(false);
 });
 
@@ -134,4 +140,96 @@ test('what a Codex last said is read from its conversation', () => {
   const said = (role: string, type: string, text: string) => JSON.stringify({ type: 'response_item', payload: { type: 'message', role, content: [{ type, text }] } });
   writeFileSync(transcript, `${said('user', 'input_text', 'go')}\n${said('assistant', 'output_text', 'the map is done')}\n${JSON.stringify({ type: 'event_msg', payload: { type: 'task_complete' } })}\n`);
   expect(lastWords(transcript).text).toBe('the map is done');
+});
+
+test("Codex's input box is read from its screen: what is typed, not what it shows when empty, nor a prompt already sent", () => {
+  const sent = '\x1b[0m\x1b[1m\x1b[2m› \x1b[0mRun the tests\r\n\x1b[0m• ok\r\n';
+  expect(inputOf(`${sent}\x1b[0m\x1b[1m› \x1b[0mhalf typed\r\n  GPT-6\r\n`)).toBe('half typed');
+  expect(inputOf(`${sent}\x1b[0m\x1b[1m› \x1b[0m\x1b[2mAsk Codex to do anything\x1b[0m\r\n`)).toBe('');
+  expect(inputOf(sent)).toBe('');
+  expect(inputOf('')).toBe('');
+});
+
+test('the app server gets the options that configure the conversation, and no others', () => {
+  expect(serverArgs(['resume', '-c', 'model="x"', '-m', 'gpt', '--enable', 'a', '--config=b=1', 'go'])).toEqual(['-c', 'model="x"', '--enable', 'a', '--config=b=1']);
+});
+
+test('beside a Codex: a prompt of the person, an Esc, a message to a working and an idle agent, a compaction', async () => {
+  const heard: unknown[][] = [];
+  const told: string[] = [];
+  const calls: [string, Record<string, unknown>][] = [];
+  let turn: object | undefined;
+  let items: object[] = [];
+  const answers: Record<string, () => unknown> = { 'thread/turns/list': () => ({ data: turn ? [turn] : [] }), 'thread/items/list': () => ({ data: items }) };
+  const call = async (method: string, params: object) => {
+    calls.push([method, { ...params }]);
+    return answers[method]?.() ?? {};
+  };
+  let options!: BridgeOptions;
+  const note = (name: string) => async (...args: unknown[]) => void heard.push([name, ...args]);
+  /** What a plugin does as it hears that a turn ended. */
+  let atEnd = () => {};
+  const bridge: Bridge = {
+    start: async () => true, turnStarted: note('started'), turnEnded: async (interrupted) => (heard.push(['ended', interrupted]), atEnd()), typed: note('typed'), edited: () => {},
+    compacted: note('compacted'), opened: note('opened'), stop: note('stop'),
+  };
+  const beside = besideCodex({ client: { call, close: () => {} } as Client, pid: 7, look: async () => '', tell: (text) => told.push(text), bridge: (given) => ((options = given), bridge) });
+  const thread = { id: 't1', ephemeral: false, parentThreadId: null, path: transcript, cwd: root, status: { type: 'idle' } };
+  const status = (type: string) => beside.heard('thread/status/changed', { threadId: 't1', status: { type } });
+
+  // One Codex runs for itself is not the agent's conversation.
+  beside.heard('thread/started', { thread: { ...thread, id: 't0', ephemeral: true } });
+  beside.heard('thread/started', { thread });
+  await beside.settled();
+  expect(options).toMatchObject({ harness: 'codex', pid: 7, conversation: transcript, folder: root });
+  options.remote.instruct('who you are');
+  expect(calls.at(-1)).toEqual(['thread/inject_items', expect.objectContaining({ threadId: 't1' })]);
+
+  turn = { id: 'u1', status: 'inProgress', items: [{ type: 'userMessage', clientId: 'x', content: [{ type: 'text', text: 'go' }] }] };
+  status('active');
+  await beside.settled();
+  await options.remote.submit('while it works', true);
+  expect(calls.at(-1)).toEqual(['turn/steer', expect.objectContaining({ expectedTurnId: 'u1' })]);
+  await options.remote.abort();
+  expect(calls.at(-1)).toEqual(['turn/interrupt', { threadId: 't1', turnId: 'u1' }]);
+  turn = { ...turn, status: 'interrupted' };
+  status('idle');
+  await beside.settled();
+  expect(heard).toEqual([['typed', 'go'], ['started'], ['ended', true]]);
+
+  await options.remote.submit('wake up', false);
+  const [method, params] = calls.at(-1)!;
+  expect(method).toBe('turn/start');
+  // Its own message is not taken for the person's.
+  heard.length = 0;
+  turn = { id: 'u2', status: 'inProgress', items: [{ type: 'userMessage', clientId: params.clientUserMessageId, content: [] }] };
+  status('active');
+  await beside.settled();
+  expect(heard).toEqual([['started']]);
+  // Asked for as that turn ends, the compaction is the next turn's, not that one's.
+  let compaction: Promise<void> | undefined;
+  atEnd = () => void (compaction ??= options.remote.compact('keep the plan'));
+  turn = { id: 'u2', status: 'completed', items: [] };
+  status('idle');
+  await beside.settled();
+
+  heard.length = 0;
+  turn = { id: 'u3', status: 'completed', items: [] };
+  items = [{ turnId: 'u3', item: { type: 'contextCompaction' } }];
+  status('active');
+  status('idle');
+  await compaction;
+  expect(heard).toEqual([['started'], ['compacted', undefined], ['ended', false]]);
+  // The instructions go in again.
+  expect(calls.filter(([name]) => name === 'thread/inject_items')).toHaveLength(2);
+
+  // One Codex gave up on fails, and says so once Codex has left the screen.
+  const second = options.remote.compact('keep the plan');
+  turn = { id: 'u4', status: 'completed', items: [] };
+  status('active');
+  status('idle');
+  expect(second).rejects.toThrow('did not compact');
+  await beside.settled();
+  options.remote.notify('the routine stopped');
+  expect(told).toEqual(['the routine stopped']);
 });

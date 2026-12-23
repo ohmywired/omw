@@ -39,8 +39,10 @@ export interface Policy {
   routes: Record<string, string[]>;
 }
 
-/** An omp starting in a herdr pane, as the start hooks see it. */
+/** An agent starting in a herdr pane, as the start hooks see it. */
 export interface StartInfo {
+  /** `omp`, `pi`, `claude` or `codex`. */
+  harness: string;
   /** The folder it was spawned in. */
   folder: string;
   env: NodeJS.ProcessEnv;
@@ -194,7 +196,15 @@ function pluginsIn(folder: string): Loaded[] {
   if (loaded) return loaded;
   loaded = [];
   // Loaded at run time on purpose: plugins are whatever the folders hold.
-  for (const file of pluginFiles(folder)) loaded.push(asPlugin(file, require(realpathSync(file))));
+  for (const file of pluginFiles(folder)) {
+    let module: { default?: unknown };
+    try {
+      module = require(realpathSync(file));
+    } catch (error) {
+      failedToLoad(file, error as Error);
+    }
+    loaded.push(asPlugin(file, module));
+  }
   inFolder.set(folder, loaded);
   return loaded;
 }
@@ -226,6 +236,11 @@ export function pluginsFor(folder: string, machine = homeDir()): Loaded[] {
   return found;
 }
 
+/** An error of a plugin's own code as it loads, with the file it came from: its message alone does not say. */
+function failedToLoad(file: string, error: Error): never {
+  throw new Error(`the plugin ${file} does not load: ${error.message}`, { cause: error });
+}
+
 /** Whether the plugins that apply to `folder` are loaded, so pluginsFor finds them without a require. */
 export function pluginsLoaded(folder: string, machine = homeDir()): boolean {
   for (const at of chain(folder, machine)) if (!inFolder.has(at)) return false;
@@ -238,7 +253,7 @@ export async function loadPluginsFor(folder: string, machine = homeDir()): Promi
     if (inFolder.has(at)) continue;
     const loaded: Loaded[] = [];
     // Loaded at run time on purpose: plugins are whatever the folders hold.
-    for (const file of pluginFiles(at)) loaded.push(asPlugin(file, await import(realpathSync(file))));
+    for (const file of pluginFiles(at)) loaded.push(asPlugin(file, await import(realpathSync(file)).catch((error) => failedToLoad(file, error))));
     inFolder.set(at, loaded);
   }
   return pluginsFor(folder, machine);

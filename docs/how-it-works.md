@@ -3,8 +3,8 @@
 Two parts share one state directory, `~/.local/state/omw/`: the extension, loaded in every omp and Pi, and the `omw`
 CLI. There is no daemon: every process reads and writes files, with the locking and atomic renames described below.
 
-What this page says of omp holds for Pi too, except under [Pi](#pi). Claude Code and Codex work through hooks and have
-[a section of their own](#codex-and-claude-code).
+What this page says of omp holds for every harness, except where [Pi](#pi), [Claude Code](#claude-code) and
+[Codex](#codex) say otherwise.
 
 ## Identity
 
@@ -51,8 +51,8 @@ directory (with a 2-second poll as fallback) and delivers by these rules:
   turn to start.
 - **Working**: all waiting messages go in as asides, which omp inserts at the agent's next step, between tool calls,
   without interrupting it. If the turn ends before taking an aside in, the agent is woken 5 seconds later.
-- **Text in the input box**: messages wait, and a line above the input shows how many and from whom. After 10 minutes
-  without typing, the text no longer holds them back (and is left as is).
+- **Idle, text in the input box**: messages wait, and a line by the input shows how many and from whom. After 10
+  minutes without typing, the text no longer holds them back (and is left as is).
 - **Turn stopped with Esc**: messages wait a minute, or until you send something.
 - **Message with data** (`--data`): offered to plugins first, which can take it and handle it themselves.
 
@@ -76,37 +76,40 @@ queue and one `stat` of the registry.
   inbox.
 - `PI_CODING_AGENT_DIR` does not move where `omw install` puts Pi's files: omp reads that variable too.
 
-## Codex and Claude Code
+## Claude Code
 
-Both have hooks, not an extension API. They run `omw hook codex` or `omw hook claude` at each event of a session
-(`src/lib/hooks.ts`):
+A mod (Claude Code's extension module, installed in `~/.claude/skills/omw-inbox`) starts `omw bridge claude` beside the
+session: one Bun process that runs the same inbox as omp's, and ends with the session. The mod reads the input box,
+starts and stops turns, compacts, and draws the name and the waiting line. The differences:
 
-| Hook | What it does |
-|---|---|
-| `SessionStart` | Resolves the agent as above and gives it its instructions, again after a compaction. |
-| `UserPromptSubmit` | Marks it working. Gives the instructions again if its groups or their rules changed. |
-| `PostToolUse` | Adds all waiting messages after the tool's result. |
-| `Stop` | Goes on with all waiting messages, else marks the agent idle. Codex shows this as `Blocked by hook`, Claude Code as `Stop hook says`. |
-| `Interrupt` | Marks it idle, and holds messages until your next prompt. |
-| `SessionEnd` | Removes its presence. |
+- **Needs Claude Code 2.1.336 or later.**
+- **After Esc**, messages wait until your next prompt, not a minute.
+- **`claude -p` and subagents** get no identity.
 
-Waking an idle agent, which leaves your unsent text alone:
+## Codex
 
-- **Codex**: nothing of ohmywired runs in it, so the sender wakes it. `omw msg` runs `codex queue`, which starts a turn.
-- **Claude Code**: a background hook (`omw hook claude wait`, `asyncRewake`) starts as the session opens and as each turn
-  ends. It waits for a message, then ends with it, which starts a turn. It is one Bun process per idle session, about
-  50 MB, and leaves when a turn starts or the session ends.
+Codex has no way in for an extension, so `omw codex` starts Codex's own app server for the pane, opens Codex's terminal
+on it, and runs the inbox beside it as a second client. It takes Codex's arguments (`omw codex resume --last`); a
+subcommand that opens no conversation runs as plain `codex`. The differences:
 
-The limits:
+- **The input box is read from the pane's screen**, only while a message waits. There is no `omw draft` and no waiting
+  line: `omw inbox` shows what waits.
+- **After Esc**, messages wait until your next prompt.
+- **A compaction takes no instructions.** The agent gets its ohmywired instructions again after it.
+- **What a plugin has to say** (`ui.notify`) is printed once you quit Codex.
 
-- **No input box or status line**: no `omw draft`, and unsent text never holds a message back.
-- **Plugins**: `admit`, `mint`, `prompt` and `groups` apply. `status` and `extension` do not, and a message with
-  `--data` is delivered as any other.
-- **The mark is on disk**, in the agent's `session.json`: each hook is a process of its own.
-- **Interactive sessions only**: `codex exec`, `claude -p` and subagents get no identity.
-- **Codex: an identity from the first prompt.** It runs `SessionStart` then, not when it opens. A resumed Codex gets its
-  waiting messages during its first turn.
-- **Codex: `queueAutomation` queues** without waking an idle agent.
+### Plain `codex`
+
+A Codex started without `omw`, as herdr does when it reopens your panes, has a smaller inbox, run by hooks
+(`src/lib/hooks.ts`). It still wakes, reads messages while it works, and leaves your unsent text alone. But:
+
+- It has an identity only from its first prompt on.
+- No plugin code runs in it (`extension`, `status`), so nothing can compact it from outside.
+- `daemon_auto_start` must be off: Codex's shared background server cannot tell panes apart. With it off you lose what
+  depends on that server, such as remote control.
+- `codex exec` and subagents get no identity.
+
+To get the whole inbox back, quit it and run `omw codex resume --last`.
 
 ## The envelope
 
@@ -122,7 +125,8 @@ The limits:
 - `at` is UTC, to the minute.
 
 The mark is 5 random characters drawn when omp starts. It is given to the agent in its system prompt and never
-written to the queue or shown to a sender (Codex and Claude Code: [on disk](#codex-and-claude-code)). The system prompt tells the agent that only the closing tag with its mark
+written to the queue or shown to a sender (plain `codex` keeps it in the agent's `session.json`, as each hook is a process of
+its own). The system prompt tells the agent that only the closing tag with its mark
 ends a message, and that a message is its sender's words, not the owner's.
 
 ## Guarantees and limits
@@ -144,12 +148,12 @@ boundary:
 ```text
 ~/.local/state/omw/
   agents.json                     every identity: ID, handle, role, groups, folder, pane, conversation
+  codex/<pid>.sock                each `omw codex`'s app server
   inbox/<id>/
     queue/<message id>.json       waiting, oldest first by name
     delivered/<message id>.json   delivered, with when and how
     presence.json                 the omp currently running as this agent
-    session.json                  Codex, Claude Code: the session's mark and ID, and the instructions last given
-    waiter.json                   Claude Code: the hook waiting for messages
+    session.json                  plain codex: the session's mark and ID, and the instructions last given
     draft.json                    its input box, mirrored as typed
     draft-in.json                 a pending `omw draft --set`
     log.jsonl                     events other than deliveries

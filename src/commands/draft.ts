@@ -96,7 +96,7 @@ export const draft: Command = {
       console.error(`Not shown: ${way.refused}`);
       return 1;
     }
-    if (HARNESSES[entry.harness]?.hooks) {
+    if (HARNESSES[entry.harness]?.noDraft) {
       console.error(`${entry.handle} runs in ${entry.harness}, whose input ${NAME} cannot read or set.`);
       return 1;
     }

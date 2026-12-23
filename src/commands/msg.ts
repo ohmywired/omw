@@ -61,10 +61,8 @@ export const msg: Command = {
     const queuedFor = `Queued for ${to.handle}, ${message.kind} from ${message.from}${through}${ahead ? `, behind ${ahead} other${ahead === 1 ? '' : 's'}` : ''}`;
     if (presenceOf(to.id)) console.log(`${queuedFor}. Delivered at its next step, or wakes it if idle.`);
     else console.log(`${queuedFor}. Its ${to.harness} is not running: delivered when it is resumed (${HARNESSES[to.harness]?.resume ?? to.harness}).`);
-    if (HARNESSES[to.harness]?.senderWakes) {
-      // The message stays queued: a failure here is no failure to send.
-      await wakeIdle(to).catch((error: Error) => console.error(error.message));
-    }
+    // The message stays queued: a failure here is no failure to send.
+    await wakeIdle(to).catch((error: Error) => console.error(error.message));
     if (caller.why) console.error(`Sent as unverified, not as an agent: ${caller.why}`);
     return 0;
   },

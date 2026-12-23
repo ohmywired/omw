@@ -5,17 +5,15 @@ export interface Harness {
   program: string;
   /** The command that opens an agent's conversation again. */
   resume: string;
-  /** It has hooks only (hooks.ts): its input box is out of reach. */
-  hooks?: true;
-  /** Nothing of ours runs in it while it is idle: whoever sends to it wakes it. */
-  senderWakes?: true;
+  /** Its input box can be neither set nor followed from outside. */
+  noDraft?: true;
 }
 
 export const HARNESSES: Record<string, Harness> = {
   omp: { program: 'omp', resume: 'omp --resume' },
   pi: { program: 'pi', resume: 'pi --resume' },
-  codex: { program: 'codex', resume: 'codex resume', hooks: true, senderWakes: true },
-  claude: { program: 'claude', resume: 'claude --resume', hooks: true },
+  codex: { program: 'codex', resume: 'codex resume', noDraft: true },
+  claude: { program: 'claude', resume: 'claude --resume' },
 };
 
 /** The process names of every harness. */

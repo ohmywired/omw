@@ -12,6 +12,8 @@ export const ENTRY = join(ROOT, 'src', 'cli.ts');
 export const EXTENSION = join(ROOT, 'src', 'omp', 'extension.ts');
 /** The same for Pi. */
 export const PI_EXTENSION = join(ROOT, 'src', 'pi', 'extension.ts');
+/** The mod install gives Claude Code. */
+export const CLAUDE_MOD = join(ROOT, 'src', 'claude', 'mod');
 /** The skills install gives each harness: a folder each, holding its SKILL.md. */
 export const SKILLS = join(ROOT, 'docs', 'skills');
 

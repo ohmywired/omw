@@ -97,6 +97,34 @@ export function nearestAncestor(program: string, pid = process.pid, lookup = pro
   return null;
 }
 
+/** The processes `pid` started that still run. */
+function childrenOf(pid: number): number[] {
+  if (process.platform === 'win32') {
+    windowsProcess(pid);
+    return [...windowsList!.processes].filter(([, info]) => info.parent === pid).map(([child]) => child);
+  }
+  let out: string;
+  if (process.platform === 'linux') {
+    try {
+      out = readFileSync(`/proc/${pid}/task/${pid}/children`, 'utf8');
+    } catch {
+      return [];
+    }
+  } else {
+    out = spawnSync('pgrep', ['-P', String(pid)], { encoding: 'utf8' }).stdout ?? '';
+  }
+  return out.split(/\s+/).filter(Boolean).map(Number);
+}
+
+/** The process that is `program` itself, at or below `pid`: npm and Volta start it through others of the same name. */
+export function innermost(program: string, pid: number): number {
+  for (let at = pid; ; ) {
+    const below = childrenOf(at).find((child) => processOf(child)?.name === program);
+    if (below === undefined) return at;
+    at = below;
+  }
+}
+
 /** A process's command line, its arguments separated by spaces; '' when it is gone. */
 export function commandLine(pid: number): string {
   if (process.platform === 'linux') {

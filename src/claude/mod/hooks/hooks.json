@@ -1,0 +1,4 @@
+{
+  "description": "The inbox for Claude Code",
+  "modules": ["./register.js"]
+}

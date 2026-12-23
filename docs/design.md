@@ -26,9 +26,9 @@ ohmywired needs to know which process is which agent. A herdr pane answers that,
 - **No runtime dependencies.** Bun's and Node's own APIs cover files, processes and sockets.
 - **Fast to start.** Agents run `omw` from their tools all day.
 
-## Why omp and Pi get more
+## Why one inbox for every agent
 
-omp and Pi have extension APIs that reach the system prompt, the input box and the running turn. ohmywired runs inside
-them. Claude Code and Codex have hooks: a command at fixed moments of a session. That is enough to deliver messages and
-wake the agent, but not to draw a status line, read the input box or run a plugin's code
-([details](how-it-works.md#codex-and-claude-code)).
+When a message may go in is the hard part, so it is written once (`src/omp/extension.ts`). Each agent gets a thin
+adapter around it: an extension in omp and Pi, a mod in Claude Code, a second client on Codex's app server. A rule
+fixed for one is fixed for all, and a plugin written for one runs in all
+([differences](how-it-works.md#claude-code)).

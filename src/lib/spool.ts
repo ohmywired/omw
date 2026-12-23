@@ -257,6 +257,8 @@ export interface Presence {
   /** Its spool's name: the agent's ID. */
   id: string;
   pid: number;
+  /** Its inbox is its hooks (hooks.ts): whoever sends to it while it is idle wakes it. */
+  hooks?: boolean;
   /** When that process started (processes.ts processStart), where the system says: a pid used again is not it. */
   started?: string;
   /** The herdr pane it runs in, and that herdr session's socket (pane ids are only unique within one). */
