@@ -290,10 +290,16 @@ export function presenceOf(agent: string, root = inboxRoot()): Presence | null {
   return presence.started === undefined || processStart(presence.pid) === presence.started ? presence : null;
 }
 
+/** Who messages are from, each once and on one line: `Brie`, `Brie and Gouda`, `Brie, Gouda and 2 more`. */
+export function sendersLine(from: string[]): string {
+  const senders = [...new Set(from)].map((name) => name.replace(/[\s\p{Cc}]+/gu, ' ').slice(0, 40));
+  if (senders.length > 3) return `${senders.slice(0, 2).join(', ')} and ${senders.length - 2} more`;
+  return senders.length > 1 ? `${senders.slice(0, -1).join(', ')} and ${senders.at(-1)}` : (senders[0] ?? '');
+}
+
 /** The line above the editor while messages wait behind the owner's input. */
 export function waitingLine(messages: Pick<Message, 'from'>[]): string {
-  const senders = [...new Set(messages.map((message) => message.from))];
-  const names = senders.length > 1 ? `${senders.slice(0, -1).join(', ')} and ${senders.at(-1)}` : senders[0];
+  const names = sendersLine(messages.map((message) => message.from));
   const count = messages.length === 1 ? '1 message' : `${messages.length} messages`;
   const it = messages.length === 1 ? 'it' : 'them';
   return `${count} from ${names} waiting: send or clear your input to let ${it} in (or leave it untouched for 10 minutes).`;

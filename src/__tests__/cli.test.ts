@@ -6,6 +6,8 @@ import { ENTRY, EXTENSION, PI_EXTENSION } from '../lib/paths.ts';
 import { PLUGIN_DIR } from '../lib/plugins.ts';
 import { readRegistry, type AgentEntry } from '../lib/registry.ts';
 import { queued, writeJsonAtomic, writePresence } from '../lib/spool.ts';
+import { THEMES } from '../lib/themes.ts';
+import { envelope } from '../omp/extension.ts';
 import { scratchDir } from './scratch.ts';
 
 let root: string;
@@ -156,7 +158,7 @@ test("a theme is set, shown, changed and taken away by one command, which never 
   const file = join(root, PLUGIN_DIR, 'theme.ts');
   expect((await run(['theme'])).stdout).toMatch(/🧀\s+cheese\s+Brie, Gouda/);
   expect((await run(['theme'])).stdout).not.toContain('(on)');
-  expect((await run(['theme', 'fromage'])).stderr).toContain('No theme "fromage". Themes: cheese,');
+  expect((await run(['theme', 'fromage'])).stderr).toContain('No theme "fromage". Themes: americans, cheese,');
   expect((await run(['theme', 'space'])).stdout).toContain('Voyager');
   expect((await run(['theme', 'cheese'])).code).toBe(0);
   expect((await run(['theme'])).stdout.split('\n').filter((line) => line.endsWith('(on)'))).toEqual([expect.stringContaining('cheese')]);
@@ -167,6 +169,37 @@ test("a theme is set, shown, changed and taken away by one command, which never 
   writeFileSync(file, 'export default {};');
   for (const word of ['cheese', 'off']) expect(await run(['theme', word])).toMatchObject({ code: 1, stderr: expect.stringContaining('a plugin of your own') });
   expect(readFileSync(file, 'utf8')).toBe('export default {};');
+});
+
+test('docs/customize.md lists every theme with names it has, and each plugin on it loads', async () => {
+  const page = readFileSync(join(import.meta.dir, '..', '..', 'docs', 'customize.md'), 'utf8');
+  const rows = [...page.matchAll(/^\| `([a-z]+)` \| (\S+) \| (.+) \|$/gm)];
+  expect(rows.map(([, title]) => title!)).toEqual(Object.keys(THEMES));
+  for (const [, title, icon, names] of rows) {
+    expect(icon).toBe(THEMES[title!]!.icon);
+    for (const name of names!.split(', ')) expect(THEMES[title!]!.names).toContain(name);
+  }
+  const examples = [...page.matchAll(/```ts\n([\s\S]*?)```/g)];
+  expect(examples.length).toBeGreaterThanOrEqual(6);
+  for (const [index, [, example]] of examples.entries()) {
+    const folder = join(root, `example${index}`);
+    mkdirSync(join(folder, PLUGIN_DIR), { recursive: true });
+    writeFileSync(join(folder, PLUGIN_DIR, 'example.ts'), example!);
+    expect(await run(['groups'], { cwd: folder })).toMatchObject({ code: 0, stderr: '' });
+  }
+});
+
+test('the default group is not spoken of until an agent is in another one', async () => {
+  for (const [agent, pane] of [['AgentAda', 'w1:p1'], ['AgentBob', 'w1:p2']] as const) expect((await run(['leave', 'gta6'], { pane })).stdout).toContain(agent);
+  const asked = await run(['agents'], { pane: 'w1:p1' });
+  expect(asked.stdout).toStartWith('You are AgentAda.\nAgents you can message: 2 running\n');
+  const sent = await run(['msg', 'AgentBob', 'hi'], { pane: 'w1:p1' });
+  expect(sent.stdout).toStartWith('Queued for AgentBob, agent from AgentAda. ');
+  const log = await run(['inbox'], { pane: 'w1:p1' });
+  for (const { stdout } of [asked, sent, log]) expect(stdout).not.toMatch(/personal|GROUPS/);
+  expect(envelope(inbox('agt_bob')[0]!, 'k3x9q')).toStartWith('<omw_k3x9q from="AgentAda" at="');
+  // Carl is in a group: from a shell, which lists everyone, it counts again.
+  expect((await run(['agents'])).stdout).toMatch(/AgentAda\s+omp\s+personal/);
 });
 
 test("the log shows an agent its groups' messages; it cannot read the input of an agent it shares no group with", async () => {

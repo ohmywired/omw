@@ -1,6 +1,6 @@
 import { callerOf } from '../lib/caller.ts';
 import { age, flat, parseOptions, tableLines, type Command } from '../lib/command.ts';
-import { memberOf } from '../lib/groups.ts';
+import { memberOf, usesGroups } from '../lib/groups.ts';
 import { NAME } from '../lib/name.ts';
 import { findEntry, readRegistry, type AgentEntry } from '../lib/registry.ts';
 import { delivered, inboxRoot, presenceOf, queued, readDraft, spooledAgents, type DeliveryHow, type Message } from '../lib/spool.ts';
@@ -114,7 +114,7 @@ export const inbox: Command = {
         : () => true;
     const now = new Date();
     const log = collect(now.getTime() - hours * 3600_000, keep);
-    const whose = agent ? `to or from ${agent.handle}` : shown ? `of ${shown.join(', ')}` : 'of every group';
+    const whose = agent ? `to or from ${agent.handle}` : !shown ? 'of every group' : me && parsed.options.group === undefined && !usesGroups(shown) ? 'between your agents' : `of ${shown.join(', ')}`;
     console.log(`Messages ${whose}, last ${hours} h, and all still waiting (oldest first; --hours <n>, --full for whole texts)`);
     console.log(log.length ? logLines(log, entries, now, parsed.flags.has('full')).join('\n') : '  none');
     const found = problems(log, entries, now);

@@ -24,6 +24,11 @@ export function memberOf(entry: Pick<AgentEntry, 'groups'>): string[] {
   return entry.groups.length ? entry.groups : NO_GROUP;
 }
 
+/** Whether these are groups to speak of: an agent in the default one alone uses none, and nobody is told of it. */
+export function usesGroups(groups: string[]): boolean {
+  return groups.length !== 1 || groups[0] !== DEFAULT_GROUP;
+}
+
 /** A group's rules. */
 export type RulesOf = (group: string) => GroupRules;
 

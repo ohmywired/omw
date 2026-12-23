@@ -10,6 +10,13 @@ export interface Theme {
 const words = (text: string) => text.trim().split(/\s+/);
 
 export const THEMES: Record<string, Theme> = {
+  americans: {
+    icon: '🗽',
+    names: words(`
+      Lincoln Washington Franklin Jefferson Hamilton Tubman Douglass Sojourner Twain Whitman Dickinson Thoreau Emerson
+      Roosevelt Eleanor Parks King Chavez Sacagawea Sitting-Bull Geronimo Revere Betsy-Ross Edison Carver Wright Earhart
+      Armstrong Glenn Sally-Ride Ali Jackie Babe-Ruth Owens Ella Duke Elvis Cash Hendrix Angelou Steinbeck Hemingway`),
+  },
   cheese: {
     icon: '🧀',
     names: words(`
@@ -38,6 +45,21 @@ export const THEMES: Record<string, Theme> = {
       Ovi Pachy Parasaur Plesio Protoceratops Troodon Utah Velo Mosa Ichthyo Archaeo Maia Mussa Argentino Therizino
       Styraco Kentro Baryonyx Ceolo Edmonto Mamenchi Oura`),
   },
+  hackers: {
+    icon: '💻',
+    names: words(`
+      Zero-Cool Acid-Burn Crash-Override Cereal-Killer Phantom-Phreak Lord-Nikon Cap-n-Crunch Phreak Cipher Rootkit
+      Zero-Day Daemon Segfault Nullbyte Overflow Backdoor Payload Sudo Grep Cron Chmod Regex Hexdump Localhost Loopback
+      Stacktrace Honeypot Shellcode Botnet Firewall Wintermute Neuromancer Molly Case Elliot Joshua Falken Wopr Ping
+      Kernel-Panic`),
+  },
+  matrix: {
+    icon: '💊',
+    names: words(`
+      Neo Trinity Morpheus Tank Dozer Switch Apoc Mouse Cypher Oracle Smith Jones Niobe Keymaker Seraph Merovingian
+      Persephone Architect Link Zee Ghost Sati Bane Lock Mifune Kid Roland Rhineheart Choi Dujour Trainman Sentinel
+      Construct Red-Pill Blue-Pill White-Rabbit Spoon-Boy Deja-Vu Zion Logos`),
+  },
   myths: {
     icon: '🐉',
     names: words(`
@@ -58,6 +80,13 @@ export const THEMES: Record<string, Theme> = {
       Marvin Robby Gort Bender Rosie Gizmo Sprocket Cog Bolt Rivet Servo Piston Widget Dynamo Transistor Diode Capacitor
       Solenoid Beep Boop Clank Tinker Tick-Tock Talos Golem Automaton Droid Rover Probe Turbo Gearbox Whirr Pixel Glitch
       Flux Circuit Relay Beta Unit-7 Tin-Man`),
+  },
+  scientists: {
+    icon: '🔬',
+    names: words(`
+      Curie Einstein Newton Darwin Galileo Turing Lovelace Hopper Tesla Feynman Bohr Planck Hawking Sagan Mendel Pasteur
+      Faraday Maxwell Kepler Copernicus Hypatia Archimedes Euclid Gauss Euler Noether Ramanujan Bose Raman Meitner Hodgkin
+      McClintock Goodall Carson Heisenberg Schrodinger Dirac Fermi Fleming Avicenna Alhazen Rosalind`),
   },
   space: {
     icon: '🚀',

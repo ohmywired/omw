@@ -1,7 +1,7 @@
 import { callerOf } from '../lib/caller.ts';
 import { flat, parseOptions, tableLines, type Command } from '../lib/command.ts';
 import { lastWords, type LastWords } from '../lib/conversation.ts';
-import { GROUP_NAME, memberOf } from '../lib/groups.ts';
+import { GROUP_NAME, memberOf, usesGroups } from '../lib/groups.ts';
 import { NAME } from '../lib/name.ts';
 import { tilde } from '../lib/paths.ts';
 import { readRegistry, type AgentEntry } from '../lib/registry.ts';
@@ -26,12 +26,14 @@ export function saidCell(words: LastWords, max: number): string {
 
 /** The list's lines: each agent, its groups, folder and state, what waits for it, what it last said (in full with `full`). */
 export function rowLines(rows: AgentRow[], me: string | undefined, full: boolean): string[] {
-  const table = [['AGENT', 'IN', 'GROUPS', 'FOLDER', 'NOW', 'WAITING', 'LAST SAID']];
+  // Without groups in use, the column would say the same of everyone.
+  const grouped = rows.some((row) => usesGroups(row.groups));
+  const table = [['AGENT', 'IN', ...(grouped ? ['GROUPS'] : []), 'FOLDER', 'NOW', 'WAITING', 'LAST SAID']];
   for (const row of rows) {
     table.push([
       row.entry.id === me ? `${row.entry.handle} (you)` : row.entry.handle,
       row.entry.harness,
-      row.groups.join(','),
+      ...(grouped ? [row.groups.join(',')] : []),
       tilde(row.entry.folder),
       row.presence ? row.presence.state : 'not running',
       String(row.waiting),
@@ -68,7 +70,7 @@ export const agents: Command = {
     const entries = readRegistry();
     const { entry: me, why } = callerOf(entries);
     const mine = me ? memberOf(me) : null;
-    if (me) console.log(`You are ${me.handle}, in ${mine!.join(', ')}.`);
+    if (me) console.log(`You are ${me.handle}${usesGroups(mine!) ? `, in ${mine!.join(', ')}` : ''}.`);
     else if (why) console.error(`Not running as an agent: ${why}`);
     const rows: AgentRow[] = [];
     let resting = 0;
@@ -87,7 +89,7 @@ export const agents: Command = {
     }
     let running = 0;
     for (const row of rows) if (row.presence) running++;
-    const whose = only !== undefined ? `The group ${only}` : mine ? 'Agents you share a group with' : 'Every agent';
+    const whose = only !== undefined ? `The group ${only}` : mine ? (usesGroups(mine) ? 'Agents you share a group with' : 'Agents you can message') : 'Every agent';
     console.log(`${whose}: ${running} running${resting ? `; --all adds ${resting} not running` : ''}`);
     console.log(rows.length ? rowLines(rows, me?.id, parsed.flags.has('full')).join('\n') : '  none');
     return 0;

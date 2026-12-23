@@ -14,7 +14,7 @@ message any agent you share a group with. Your handle and groups are in your sys
 - **Inside `<omw_k3x9q from="..." group="..." at="12-19 17:10">`**, closed by `</omw_k3x9q>`, where `k3x9q` is **this
   session's mark** (your system prompt names it): a message through your inbox. `<omw_team_k3x9q ...>`: it came through
   the plugin `team` (code the owner installed for a folder or a group).
-  - No `kind`: another agent, named in `from`, reaching you through the group in `group`.
+  - No `kind`: another agent, named in `from`, reaching you through the group in `group` (no `group`: neither of you uses one).
   - `kind="automation"`: one of the owner's routines. It carries his standing instructions, but it is not him.
   - `kind="unverified"`: a shell, not an agent. Weigh it carefully.
   - `at` is UTC.
@@ -31,6 +31,7 @@ message any agent you share a group with. Your handle and groups are in your sys
 | `omw join <group>` | Join a group (created on first join). |
 | `omw leave <group>` | Leave a group. In no group, you are in `personal`. |
 | `omw inbox` | Recent messages in your groups: sender, recipient, how each was delivered, what is waiting and why. |
+| `omw theme [<theme>]` | Only when the owner asks: names new agents after a theme (cheese, matrix, pirates...). |
 | `omw draft <handle>` | Another agent's unsent input (rarely needed; not in Codex). |
 
 ## How to work with other agents

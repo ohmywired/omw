@@ -49,7 +49,12 @@ async function claude(turns = 0) {
       compact: async () => ({ messages: [], tokensBefore: 42_000 }),
     },
     turn: { abort: async (args: object) => void did.push(['abort', args]) },
-    ui: { invalidate: () => {}, status: () => {}, toast: (text: string) => void did.push(['toast', text]) },
+    ui: {
+      invalidate: () => {},
+      status: () => {},
+      resolve: () => ({ Text: ({ children }: { children: string[] }) => ({ shown: children[0] }) }),
+      toast: (text: string) => void did.push(['toast', text]),
+    },
   };
   const fire = (name: string, event: object) => hooks.get(name)!($, event, async (passed) => passed);
   const order = async (what: object) => {
@@ -60,6 +65,19 @@ async function claude(turns = 0) {
   const context = async () => ((await fire('prompt.context', { blocks: [] })) as { blocks: { text: string }[] }).blocks.map((block) => block.text);
   return { fire, order, context, told, did, session };
 }
+
+test('its status line fits the pane: the groups go first, then whose message it works on, its name last', async () => {
+  const { fire, order } = await claude();
+  await fire('session.start', { isInteractive: true });
+  const shown = async (maxColumns: number) => ((await fire('ui.render', { props: { maxColumns } })) as { shown?: string }).shown;
+  await order({ do: 'status', text: '🧀 Brie · atlas · ✉ from Gouda' });
+  expect(await shown(80)).toBe('🧀 Brie · atlas · ✉ from Gouda');
+  expect(await shown(25)).toBe('🧀 Brie · ✉ from Gouda');
+  expect(await shown(10)).toBe('🧀 Brie');
+  expect(await shown(3)).toBeUndefined();
+  await order({ do: 'status', text: '🧀 Brie · atlas' });
+  expect(await shown(12)).toBe('🧀 Brie');
+});
 
 test('a new conversation gets the instructions with its first request, and after a compaction or /clear, once each', async () => {
   const { fire, order, context, told, did, session } = await claude();

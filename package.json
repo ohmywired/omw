@@ -3,7 +3,7 @@
   "private": true,
   "license": "MIT",
   "type": "module",
-  "description": "Messaging between AI agents on a machine, with groups: who may talk to whom, what each is doing, and whether input came from the user or an agent.",
+  "description": "Messaging between the AI agents on a machine, in groups: who may talk to whom, what each is doing, and whether input came from the owner or an agent.",
   "scripts": {
     "check": "tsc --noEmit && bun test",
     "postinstall": "bun src/cli.ts install"

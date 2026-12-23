@@ -63,7 +63,7 @@ test('it has a name, its instructions and its presence as it starts, before any 
   const { shown } = await start();
   expect(me()).toMatchObject({ harness: 'claude', conversation: join(root, 'c1.jsonl'), pane: 'w1:p1' });
   expect(shown.instructions).toContain(`You are ${me().handle}`);
-  expect(shown.status).toBe(`${me().handle} · personal`);
+  expect(shown.status).toBe(me().handle);
   expect(presenceOf(me().id, spool())).toMatchObject({ pid: process.pid, state: 'idle' });
 });
 

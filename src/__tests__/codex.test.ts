@@ -48,7 +48,7 @@ const send = (text: string) => queueMessage(me().id, GEORGE, text, around.root);
 test('a Codex gets an identity and its instructions once, and again when its groups change', async () => {
   const started = await run('SessionStart');
   expect(me()).toMatchObject({ harness: 'codex', conversation: transcript, pane: 'w1:p1' });
-  expect(started!.hookSpecificOutput!.additionalContext).toContain(`You are ${me().handle}, in the group personal`);
+  expect(started!.hookSpecificOutput!.additionalContext).toContain(`You are ${me().handle}: you can message other agents`);
   expect(await run('UserPromptSubmit')).toBeNull();
   await editGroups(me().id, 'atlas', true, around.registry);
   expect((await run('UserPromptSubmit'))!.hookSpecificOutput!.additionalContext).toContain('in the group atlas');

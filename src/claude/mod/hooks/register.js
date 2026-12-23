@@ -185,8 +185,13 @@ export function register(on) {
     return result
   }).catch(($, event, next) => next(event))
   on('ui.render', { component: 'BesidePrompt' }, async ($, event, next) => {
-    if (!status || status.length > event.props.maxColumns) return next(event)
+    if (!status) return next(event)
+    // In a narrow pane its groups go first, then whose message it works on; its name stays.
+    const parts = status.split(' · ')
+    const mail = parts.length > 1 && parts.at(-1).startsWith('✉') ? [`${parts[0]} · ${parts.at(-1)}`] : []
+    const fits = [status, ...mail, parts[0]].find((text) => text.length <= event.props.maxColumns)
+    if (!fits) return next(event)
     const { Text } = $.ui.resolve(event)
-    return Text({ dimColor: true, children: [status] })
+    return Text({ dimColor: true, children: [fits] })
   })
 }

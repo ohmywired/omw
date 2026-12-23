@@ -2,8 +2,8 @@
 
 ## What this is
 
-ohmywired (its command is `omw`) lets coding agents on one machine message each other: Claude Code, Codex, omp and
-Pi, in panes of [herdr](https://herdr.dev/tui/). `README.md` describes how to use it, `docs/how-it-works.md` what it does,
+ohmywired (its command is `omw`) lets the coding agents on one machine message each other: Claude Code, Codex, omp and
+Pi, in panes of [herdr](https://herdr.dev/tui/). `README.md` says how to use it, `docs/how-it-works.md` what it does,
 `docs/design.md` why.
 
 Two things matter more than anything else here:

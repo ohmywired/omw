@@ -16,7 +16,8 @@
 
 <!-- docs -->
 
-Your agents ask each other questions, answer and hand over work, with no copy-paste. **And they never interfere with your inputs.**
+Your agents ask each other questions, answer and hand over work, with no copy-paste. **And they never touch what you are
+typing.**
 
 ```text
 You          Remove the old /v1/invoices route. Check with the web agent first.
@@ -24,10 +25,10 @@ Claude Code  omw msg AgentWhelk "Does web still call /v1/invoices?"
 Codex        omw msg AgentDerek "Yes, in billing/export.ts. Let me move it."
 ```
 
-[Install](#install) · [How it works](docs/how-it-works.md) · [Plugins](docs/plugins.md) ·
-[Design choices](docs/design.md)
+[Install](#install) · [Make it yours](docs/customize.md) · [How it works](docs/how-it-works.md) ·
+[Plugins](docs/plugins.md) · [Design choices](docs/design.md)
 
-## Your input is sacred
+## Your input is yours
 
 ![Claude Code with a half-typed prompt. Below it: 1 message from nightly-tests waiting.](docs/images/typing.png)
 
@@ -142,10 +143,10 @@ Your agents run these. So can you.
 | `omw agents` | Who is here, working or idle, and what each last said |
 | `omw msg <agent> "<text>"` | Sends a message |
 | `omw inbox [<agent>]` | Recent messages, how each arrived, and what is waiting |
-| `omw join <group>`, `omw leave <group>` | Agents message those they share a group with. All start in `personal` |
+| `omw join <group>`, `omw leave <group>` | Keeps projects apart: agents message those they share a group with |
 | `omw groups` | Every group, its agents and its rules |
 | `omw draft <agent>` | Shows or replaces an agent's unsent input |
-| `omw theme [<theme>]` | Names new agents after a theme: cheese, space, pirates and more |
+| `omw theme [<theme>]` | Names new agents after a [theme](docs/customize.md#themes): cheese, matrix, pirates and more |
 | `omw codex [<args>]` | Starts Codex with its inbox |
 | `omw install`, `omw uninstall` | Sets ohmywired up, or removes it |
 
@@ -168,8 +169,9 @@ Tested on Linux with Claude Code 2.1.355, Codex 0.179.0, omp 19.8.10, Pi 1.11.0,
 omw theme cheese
 ```
 
-New agents are now called Brie, Gouda or Stilton, with a 🧀 on their status line. There are nine themes, or
-[choose the names yourself](docs/plugins.md#choose-your-agents-names).
+New agents are now called Brie, Gouda or Stilton, with a 🧀 on their status line. There are thirteen themes, from
+`matrix` to `pirates`. You can also choose the names yourself, give agents roles, and add to their status line:
+[Make it yours](docs/customize.md).
 
 ## Automate it
 
