@@ -64,9 +64,8 @@ export default {
   // Return false to keep a starting agent out: no name, no inbox, never listed.
   async admit(start) { return true; },
 
-  // For a new agent, once: its role (used in its name, WorkerGeorge, and in policies), its first groups, and your own
-  // names to pick from.
-  mint(start) { return { role: 'worker', groups: ['business'], names: ['Ada', 'Grace'] }; },
+  // For a new agent, once: its role and its first groups. It can also choose the name: see the first example below.
+  mint(start) { return { role: 'worker', groups: ['business'] }; },
 
   // Text shown after its name on the status line.
   status(agent) { return 'billing'; },
@@ -127,19 +126,25 @@ the machine can join it by itself.
 
 ### Choose your agents' names
 
-New agents are called `AgentGeorge`, `AgentWhelk` and so on. To use names you like, save this as
-`~/.agents/omw/plugins/names.ts`:
+New agents are called `AgentGeorge`, `AgentWhelk` and so on. For something more fun, pick a theme. No plugin needed:
 
-```ts
-export default {
-  mint: () => ({ names: ['Frodo', 'Sam', 'Merry', 'Pippin'] }),
-};
+```sh
+omw theme           # lists them: cheese, coffee, detectives, dinosaurs, myths, pirates, robots, space, wizards
+omw theme cheese    # new agents are called Brie, Gouda, Stilton..., with 🧀 on their status line
+omw theme off       # plain names again
 ```
 
-Each new agent gets one that is free. When all are taken, they start again as `Frodo2`.
+To choose names yourself, return them from `mint`:
 
-To name agents after what they work on, put a file like this in each project instead, as `.agents/omw/plugins/names.ts`.
-The first agent there is `ShopApi`, the next `ShopApi2`:
+| `mint` returns | The agent is called |
+|---|---|
+| nothing | `AgentGeorge` |
+| `{ role: 'reviewer' }` | `ReviewerGeorge` |
+| `{ theme: 'cheese' }` | `Brie`, with 🧀 |
+| `{ names: ['Frodo', 'Sam'], icon: '🧙' }` | `Frodo`, with 🧙 |
+
+For example, save this in a project as `.agents/omw/plugins/names.ts`, and the first agent you start there is `ShopApi`,
+the next one `ShopApi2`:
 
 ```ts
 export default {
@@ -147,7 +152,11 @@ export default {
 };
 ```
 
-Names can have letters, digits and `-`, and start with a letter. Agents that already have a name keep it.
+- **A role is more than a name.** A group's `policy` can say which roles may message which. If you give names too, the
+  agent keeps the role, but its name does not show it.
+- **A project's names win** over the theme you picked.
+- **Names** can have letters, digits and `-`, and start with a letter.
+- **Agents that already have a name keep it.**
 
 ### Keep a workspace out
 

@@ -152,6 +152,23 @@ test("the plugin docs/plugins.md opens with loads as it is, and its group shows 
   expect(await run(['groups'], { cwd: inside })).toMatchObject({ code: 1, stderr: expect.stringContaining('"atlas.closed" is not true or false') });
 });
 
+test("a theme is set, shown, changed and taken away by one command, which never touches a plugin of the person's own", async () => {
+  const file = join(root, PLUGIN_DIR, 'theme.ts');
+  expect((await run(['theme'])).stdout).toMatch(/🧀\s+cheese\s+Brie, Gouda/);
+  expect((await run(['theme'])).stdout).not.toContain('(on)');
+  expect((await run(['theme', 'fromage'])).stderr).toContain('No theme "fromage". Themes: cheese,');
+  expect((await run(['theme', 'space'])).stdout).toContain('Voyager');
+  expect((await run(['theme', 'cheese'])).code).toBe(0);
+  expect((await run(['theme'])).stdout.split('\n').filter((line) => line.endsWith('(on)'))).toEqual([expect.stringContaining('cheese')]);
+  // The file it wrote is a plugin that loads.
+  expect((await run(['groups'])).code).toBe(0);
+  expect((await run(['theme', 'off'])).stdout).toContain('plain names again');
+  expect(existsSync(file)).toBe(false);
+  writeFileSync(file, 'export default {};');
+  for (const word of ['cheese', 'off']) expect(await run(['theme', word])).toMatchObject({ code: 1, stderr: expect.stringContaining('a plugin of your own') });
+  expect(readFileSync(file, 'utf8')).toBe('export default {};');
+});
+
 test("the log shows an agent its groups' messages; it cannot read the input of an agent it shares no group with", async () => {
   await run(['msg', 'AgentBob', 'the mix is ready'], { pane: 'w1:p1' });
   expect((await run(['inbox'], { pane: 'w1:p2' })).stdout).toMatch(/AgentAda\s+->\s+AgentBob\s+WAITING 0s\s+the mix is ready/);

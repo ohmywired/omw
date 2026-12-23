@@ -18,7 +18,9 @@ another that way. But:
 then gives each agent its name, groups and waiting messages back
 ([some limitations apply to Codex](how-it-works.md#codex-limitations)).
 
-You also see all your agents in one window, with who is working, idle or stuck on a question.
+**And because it is nice to use.** You see all your agents in one window, with who is working, idle or stuck on a
+question. Right-click a pane for a menu, to split it for example. Drag over text to copy it. You never have to learn a
+shortcut.
 
 ohmywired needs herdr for one more thing: knowing which agent is which. Each agent runs in its own pane, so when a
 message comes from a pane, we know who sent it. Plugins can use this too, for example to

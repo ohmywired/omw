@@ -5,6 +5,7 @@ import { parseOptions, type Command } from '../lib/command.ts';
 import { NAME } from '../lib/name.ts';
 import { writeJsonAtomic } from '../lib/spool.ts';
 import { binDir, CLAUDE_MOD, claudeDir, codexDir, ENTRY, EXTENSION, ompAgentDir, PI_EXTENSION, piAgentDir, SKILLS, stateDir, tilde } from '../lib/paths.ts';
+import { removeTheme, themeFile } from './theme.ts';
 
 const USAGE = '[--codex] [--claude] [--no-extension] [--force]';
 
@@ -300,6 +301,7 @@ export const uninstallCommand: Command = {
       return 1;
     }
     for (const line of uninstall()) console.log(line);
+    if (removeTheme()) console.log(`removed    ${tilde(themeFile())}`);
     return 0;
   },
 };

@@ -15,7 +15,7 @@ checkout (its path is in the comment at the top of this skill).
 export default {
   groups: { '<group>': { closed?, policy?, unverified?, context? } },
   admit(start) {},      // false keeps an omp out: no identity, no inbox
-  mint(start) {},       // a new agent's role, first groups, and names to pick from: { role?, groups?, names? }
+  mint(start) {},       // a new agent's role, first groups, and and its name: { role?, groups?, names?, icon?, theme? }
   status(agent) {},     // text after the handle on its status line
   prompt(agent) {},     // lines for its system prompt
   extension(pi, inbox) {}, // code in its omp; may return { take, holds }

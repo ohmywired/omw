@@ -34,6 +34,7 @@ import {
   type Membership,
   type Surroundings,
 } from '../omp/extension.ts';
+import { lookOf, THEMES } from '../lib/themes.ts';
 import { scratchDir } from './scratch.ts';
 
 let root: string;
@@ -641,6 +642,42 @@ test("the plugins of the agent's folder and above keep it out, or give a new age
   // Outside a herdr pane, nothing; nor in an omp that only inherited a pane's variables.
   expect(await identifyAgent(ctx, { ...surroundings(join(root, 'x')), env: {} })).toBeNull();
   expect(await identifyAgent(again.ctx, { ...surroundings(join(root, 'x'), { HERDR_PANE_ID: 'w9:p6' }), inPane: () => false })).toBeNull();
+});
+
+test("a theme gives a new agent its name and its icon, on its status line; the nearest plugin that names agents decides both", async () => {
+  const home = join(root, 'themed');
+  writePlugin(home, 'theme.ts', `export default { mint: () => ({ theme: 'cheese' }) };`);
+  writePlugin(join(home, 'shop'), 'names.ts', `export default { mint: () => ({ names: ['ShopApi'] }) };`);
+  writePlugin(join(home, 'ops'), 'icon.ts', `export default { mint: () => ({ role: 'worker', icon: '🔧' }) };`);
+  let pane = 0;
+  const start = async (folder: string) => {
+    const { ctx, state } = fakeContext();
+    state.session = `/sessions/themed-${++pane}.jsonl`;
+    const agent = (await identifyAgent(ctx, surroundings(folder, { HERDR_PANE_ID: `w7:p${pane}` })))!;
+    const read = membershipReader(join(root, 'agents.json'), []);
+    let view = read(agent.id);
+    for (let wait = 0; !view && wait < 200; wait++) view = (await Bun.sleep(5), read(agent.id));
+    return { agent, status: view!.status };
+  };
+  const cheese = await start(home);
+  expect(THEMES.cheese!.names).toContain(cheese.agent.handle);
+  expect(cheese.status).toBe(`🧀 ${cheese.agent.handle} · personal`);
+  expect(await start(join(home, 'shop'))).toMatchObject({ agent: { handle: 'ShopApi' }, status: 'ShopApi · personal' });
+  const ops = await start(join(home, 'ops'));
+  expect(ops.agent).toMatchObject({ role: 'worker', icon: '🔧' });
+  expect(THEMES.cheese!.names).toContain(ops.agent.handle);
+  writePlugin(join(root, 'nope'), 'theme.ts', `export default { mint: () => ({ theme: 'fromage' }) };`);
+  expect(start(join(root, 'nope'))).rejects.toThrow('unknown theme "fromage". Themes: cheese,');
+});
+
+test('every theme has enough valid names, none twice, and an icon two columns wide', () => {
+  for (const [title, theme] of Object.entries(THEMES)) {
+    expect(lookOf({ theme: title }, 'x.ts')).toEqual({ names: theme.names, icon: theme.icon });
+    expect(lookOf({ names: theme.names, icon: theme.icon }, 'x.ts').names).toEqual(theme.names);
+    expect(theme.names.length).toBeGreaterThanOrEqual(35);
+    expect(new Set(theme.names.map((name) => name.toLowerCase())).size).toBe(theme.names.length);
+    expect(Bun.stringWidth(theme.icon)).toBe(2);
+  }
 });
 
 test('a plugin names new agents from its own list, as written, with a number once all are taken; a list that is none is refused', async () => {

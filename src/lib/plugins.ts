@@ -91,8 +91,8 @@ export interface Plugin {
   groups?: Record<string, GroupRules>;
   /** As an omp starts: false keeps it out entirely (no identity, no inbox, never listed), as in a private space. */
   admit?(start: StartInfo): boolean | Promise<boolean>;
-  /** For an agent minted now: its role (its handle's prefix, and its role in policies), its first groups, and the names its own is picked from. */
-  mint?(start: StartInfo): Given | undefined;
+  /** For an agent minted now: its role (its handle's prefix, and its role in policies), its first groups, and its name: from a list, or a theme (themes.ts), which has an icon too. */
+  mint?(start: StartInfo): (Given & { theme?: string }) | undefined;
   /** What its status line shows after its handle and groups. */
   status?(agent: AgentEntry): string | undefined;
   /** Lines for its system prompt, after the inbox's own. */

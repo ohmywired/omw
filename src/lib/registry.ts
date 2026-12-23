@@ -29,9 +29,6 @@ export const EASTER_EGGS: Record<string, readonly string[]> = {
   Worker: ['Bee', 'Ant', 'Drone', 'Beaver', 'Snake', 'Termite', 'Mole'],
 };
 
-/** A name a plugin may give: what an envelope, a command line and an ID never mix up. */
-export const AGENT_NAME = /^[A-Za-z][A-Za-z0-9-]{0,30}$/;
-
 export const NAMES_FILE = join(import.meta.dirname, 'names.txt');
 
 let names: string[] | null = null;
@@ -116,6 +113,8 @@ export interface AgentEntry {
   role: string | null;
   /** The groups it joined, in the order it joined them; none: the default group. */
   groups: string[];
+  /** Shown before its name on its status line. */
+  icon?: string;
   /** The folder it started in last. */
   folder: string;
   /** The coding harness it runs in (harness.ts). */
@@ -221,11 +220,15 @@ export async function editRegistry<T>(edit: (entries: AgentEntry[]) => T, path =
   }
 }
 
-/** What plugins give a new agent: its role, its first groups, and the names its own is picked from, used as they are. */
+/** What plugins give a new agent. */
 export interface Given {
   role?: string;
+  /** The groups it is in from the start. */
   groups?: string[];
-  names?: string[];
+  /** What its name is picked from, used as they are: without the role's prefix. */
+  names?: readonly string[];
+  /** Shown before its name on its status line. */
+  icon?: string;
 }
 
 /** Where an agent's harness starts, as the extension sees it: what claimAgent finds or mints its agent by. */
@@ -291,6 +294,7 @@ function mint(entries: AgentEntry[], start: Start): AgentEntry {
     handle,
     role,
     groups: given.groups ? [...new Set(given.groups)] : [],
+    ...(given.icon ? { icon: given.icon } : {}),
     folder: start.folder,
     harness: start.harness,
     created: new Date().toISOString(),

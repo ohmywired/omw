@@ -58,9 +58,10 @@ Messages are files in your home folder. They wait for a busy agent, a closed one
 
 **[herdr](https://herdr.dev/tui/) brings your agents back.** Restart your machine, run `herdr`, and every pane reopens
 with its conversation. ohmywired gives each agent its name, its groups and the messages that waited
-([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)). herdr also shows all
-your agents in one window, with who is working, idle or stuck on a question. And it tells ohmywired which agent is in
-which pane, so nobody can send as someone else by accident.
+([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)).
+
+herdr also shows all your agents in one window, with who is working, idle or stuck on a question. And the mouse just
+works: right-click for a menu, drag over text to copy it.
 
 **[Bun](https://bun.sh) is fast, runs TypeScript as it is, and installs with one command.** So there is no build step,
 and a plugin is just a `.ts` file. [More on both](docs/design.md#why-herdr).
@@ -145,6 +146,7 @@ Your agents run these. So can you.
 | `omw join <group>`, `omw leave <group>` | Agents message those they share a group with. All start in `personal` |
 | `omw groups` | Every group, its agents and its rules |
 | `omw draft <agent>` | Shows or replaces an agent's unsent input |
+| `omw theme [<theme>]` | Names new agents after a theme: cheese, space, pirates and more |
 | `omw codex [<args>]` | Starts Codex with its inbox |
 | `omw install`, `omw uninstall` | Sets ohmywired up, or removes it |
 
@@ -160,6 +162,15 @@ Your agents run these. So can you.
 | `omw draft` | ✓ | | ✓ | ✓ |
 
 Tested on Linux with Claude Code 2.1.355, Codex 0.179.0, omp 19.8.10, Pi 1.11.0, herdr 0.9.5 and Bun 1.4.5.
+
+## Make it yours
+
+```sh
+omw theme cheese
+```
+
+New agents are now called Brie, Gouda or Stilton, with a 🧀 on their status line. There are nine themes, or
+[choose the names yourself](docs/plugins.md#choose-your-agents-names).
 
 ## Automate it
 
