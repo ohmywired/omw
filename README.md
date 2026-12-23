@@ -56,6 +56,12 @@ Messages are files in your home folder. They wait for a busy agent, a closed one
 
 ## Install
 
+Ask your coding agent, or follow the steps:
+
+```text
+Read https://ohmywired.com/llms.txt and set up ohmywired for me.
+```
+
 You need Linux or WSL, `git`, `unzip`, and at least one agent you have already signed in to:
 [Claude Code](https://code.claude.com) 2.1.336 or later, [Codex](https://github.com/openai/codex),
 [omp](https://github.com/can1357/oh-my-pi) or [Pi](https://github.com/earendil-works/pi). macOS and native Windows are

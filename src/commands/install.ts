@@ -241,7 +241,7 @@ export function install(
   }
   if (options.codex) {
     lines.push(placeHooks(where.codex.hooks, `"${where.command}" hook codex`)!);
-    lines.push('Codex: run `codex features disable daemon_auto_start`, start codex, and trust the hooks when it asks.');
+    lines.push(`Codex: run \`codex features disable daemon_auto_start\`, start it with \`${NAME} codex\`, and trust the hooks when it asks.`);
   }
   if (options.claude) lines.push(placePermissions(where.claude.settings, true)!);
   // The agents' messages and input boxes: readable by their owner only (Windows: the profile folder's own rights).
