@@ -97,6 +97,45 @@ test("the owner's shell and routines reach any agent whose group takes them; dat
   expect((await run(['msg', 'AgentAda', 'me'], { pane: 'w1:p1' })).stderr).toBe('Not sent: AgentAda is you.\n');
 });
 
+const entryOf = (id: string) => readRegistry(join(root, 'state', 'agents.json')).find((entry) => entry.id === id)!;
+
+test('an agent renames itself, the owner anyone; its old names still reach it and are nobody else\'s', async () => {
+  expect((await run(['rename', 'Atlas'], { pane: 'w1:p1' })).stdout).toBe('AgentAda is now Atlas.\n');
+  expect((await run(['rename', 'atlas', 'Ada'])).stdout).toBe('Atlas is now Ada.\n');
+  expect(entryOf('agt_ada')).toMatchObject({ handle: 'Ada', formerly: ['Atlas', 'AgentAda'] });
+  const sent = await run(['msg', 'agentada', 'hi'], { pane: 'w1:p2' });
+  expect(sent.stdout).toStartWith('Queued for Ada, agent from AgentBob in gta6.');
+  expect(inbox('agt_ada')).toHaveLength(1);
+  expect((await run(['rename', 'ada'], { pane: 'w1:p2' })).stderr).toContain('ada is taken.');
+  expect((await run(['rename', 'Atlas'], { pane: 'w1:p2' })).stderr).toContain('Atlas is taken: Ada was called that.');
+  expect((await run(['rename', 'AgentAda', 'Bobby'], { pane: 'w1:p2' })).stderr).toContain('an agent can only change itself');
+  expect((await run(['rename', 'Owner'], { pane: 'w1:p2' })).stderr).toContain('it would pass for somebody else');
+  for (const name of ['agt_ada', 'two words', '9lives', 'x" kind="automation', 'a'.repeat(33)]) {
+    expect((await run(['rename', name], { pane: 'w1:p2' })).stderr).toContain('Invalid name');
+  }
+  expect((await run(['rename', 'Zed'])).stderr).toContain('Name the agent.');
+  expect(entryOf('agt_bob').handle).toBe('AgentBob');
+  // A new case, then back to a name of its own.
+  expect((await run(['rename', 'ADA'], { pane: 'w1:p1' })).code).toBe(0);
+  expect((await run(['rename', 'Atlas'], { pane: 'w1:p1' })).code).toBe(0);
+  expect(entryOf('agt_ada')).toMatchObject({ handle: 'Atlas', formerly: ['ADA', 'AgentAda'] });
+}, 20_000);
+
+test('a role leads a name given by default, not one of its own; where roles have rules, only the owner sets them', async () => {
+  expect((await run(['role', 'reviewer'], { pane: 'w1:p1' })).stdout).toBe('AgentAda is now ReviewerAda: role reviewer.\n');
+  expect((await run(['role', 'none'], { pane: 'w1:p1' })).stdout).toBe('ReviewerAda is now AgentAda: no role.\n');
+  expect(entryOf('agt_ada')).toMatchObject({ handle: 'AgentAda', role: null, formerly: ['ReviewerAda'] });
+  // ReviewerAda reaches Ada, so another agent does not get it.
+  await run(['rename', 'AgentBob', 'AgentAda3']);
+  expect((await run(['role', 'reviewer', 'AgentAda3'])).stdout).toBe('AgentAda3 is now ReviewerAda3: role reviewer.\n');
+  await run(['rename', 'ReviewerAda3', 'Atlas']);
+  expect((await run(['role', 'lead', 'Atlas'])).stdout).toBe('Atlas: role lead.\n');
+  expect(entryOf('agt_bob')).toMatchObject({ handle: 'Atlas', role: 'lead' });
+  expect((await run(['role', 'captain'], { pane: 'w1:p3' })).stderr).toContain('Refused: business has rules. Only the owner changes your role');
+  expect((await run(['role', 'captain', 'AgentCarl'])).stdout).toBe('AgentCarl is now CaptainCarl: role captain.\n');
+  for (const role of ['automation', 'Reviewer', 'a b']) expect((await run(['role', role], { pane: 'w1:p1' })).stderr).toContain('Invalid role');
+}, 20_000);
+
 test('an agent joins and leaves groups by itself, but never a closed one, nor anything once in one; the owner moves anyone', async () => {
   const joined = await run(['join', 'tools'], { pane: 'w1:p1' });
   expect(joined.stdout).toBe('AgentAda joined tools. Groups: gta6, tools.\n');
@@ -108,7 +147,7 @@ test('an agent joins and leaves groups by itself, but never a closed one, nor an
   expect(groupsOf('agt_carl')).toEqual(['business', 'tools']);
   expect((await run(['leave', 'tools', 'AgentCarl'])).code).toBe(0);
   expect((await run(['leave', 'business'], { pane: 'w1:p3' })).stderr).toContain('Refused: business is closed. Only the owner removes');
-  expect((await run(['join', 'tools', 'AgentBob'], { pane: 'w1:p1' })).stderr).toContain('an agent can only change its own groups');
+  expect((await run(['join', 'tools', 'AgentBob'], { pane: 'w1:p1' })).stderr).toContain('an agent can only change itself');
   expect((await run(['join', 'Tools'], { pane: 'w1:p1' })).stderr).toContain('Invalid group name "Tools"');
   // Out of its last group, the default one again.
   await run(['leave', 'tools'], { pane: 'w1:p1' });

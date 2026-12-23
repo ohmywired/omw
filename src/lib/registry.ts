@@ -11,7 +11,7 @@ import { alive, writeJsonAtomic } from './spool.ts';
  * Who is who. Every agent has an ID, opaque and lasting, which its records (its inbox among them) hang on; and a
  * handle, a prefix and a name in PascalCase (`AgentGeorge`; `WorkerGeorge` for an agent given the role
  * `worker`), which people and agents use. Handles come from one curated list of names (default_names.txt, beside this file)
- * plus each prefix's easter eggs, are never given twice, even after their agent is gone, compared without case, and
+ * plus each prefix's easter eggs, are never given twice, even after their agent is gone or renamed, compared without case, and
  * once a prefix has used every name the next round adds a number (`AgentGeorge2`). A plugin can give names of its own,
  * used without a prefix (`Frodo`, then `Frodo2`).
  *
@@ -109,6 +109,8 @@ export interface AgentEntry {
   id: string;
   /** `AgentGeorge`: what people and agents call it. */
   handle: string;
+  /** The names it had before: they still reach it, and no other agent gets them. */
+  formerly?: string[];
   /** Its role for a group's policy (`captain`, `worker`), given when it was minted; null for a plain agent. */
   role: string | null;
   /** The groups it joined, in the order it joined them; none: the default group. */
@@ -287,7 +289,7 @@ export function claimAgent(start: Start, running: (id: string) => boolean, path 
 function mint(entries: AgentEntry[], start: Start): AgentEntry {
   const given = start.mint?.() ?? {};
   const role = given.role || null;
-  const taken = entries.map((entry) => entry.handle);
+  const taken = entries.flatMap(namesOf);
   const handle = (given.names ? new HandlePool('', taken, given.names) : new HandlePool(prefixOf(role), taken)).next();
   const entry: AgentEntry = {
     id: `${NAME}_${shortId(AGENT_ID_LENGTH, (candidate) => entries.some((entry) => entry.id === `${NAME}_${candidate}`))}`,
@@ -333,8 +335,63 @@ export function editGroups(id: string, group: string, join: boolean, path = regi
   }, path);
 }
 
-/** The registry's agent for a word: its ID, or its handle in any case. */
+/** Every name that reaches an agent: its handle, and those it had. */
+function namesOf(entry: AgentEntry): string[] {
+  return entry.formerly ? [entry.handle, ...entry.formerly] : [entry.handle];
+}
+
+/** The agent with a name, or that had it, given in lower case. */
+function named(entries: AgentEntry[], lower: string): AgentEntry | undefined {
+  return entries.find((entry) => entry.handle.toLowerCase() === lower || entry.formerly?.some((name) => name.toLowerCase() === lower));
+}
+
+function setHandle(entry: AgentEntry, handle: string): void {
+  const lower = handle.toLowerCase();
+  const formerly = namesOf(entry).filter((name) => name.toLowerCase() !== lower);
+  entry.handle = handle;
+  if (formerly.length) entry.formerly = formerly;
+  else delete entry.formerly;
+}
+
+function entryOf(entries: AgentEntry[], id: string): AgentEntry {
+  const entry = entries.find((candidate) => candidate.id === id);
+  if (!entry) throw new Error(`No agent ${id} in the registry.`);
+  return entry;
+}
+
+/** Gives an agent another handle, unless another agent has it or had it: a message to that name is for that agent. */
+export function rename(id: string, handle: string, path = registryPath()): Promise<void> {
+  return editRegistry((entries) => {
+    const entry = entryOf(entries, id);
+    const other = named(entries, handle.toLowerCase());
+    if (other && other !== entry) {
+      throw new Error(`${handle} is taken${other.handle.toLowerCase() === handle.toLowerCase() ? '' : `: ${other.handle} was called that`}.`);
+    }
+    setHandle(entry, handle);
+  }, path);
+}
+
+/**
+ * Sets an agent's role, or none. A handle that starts with its role follows it (`AgentGeorge`, as a reviewer, is
+ * `ReviewerGeorge`), with a number when that is another's; one of its own (`Atlas`) stays. Returns its handle after.
+ */
+export function setRole(id: string, role: string | null, path = registryPath()): Promise<string> {
+  return editRegistry((entries) => {
+    const entry = entryOf(entries, id);
+    const before = prefixOf(entry.role);
+    const name = entry.handle.slice(before.length);
+    entry.role = role;
+    if (entry.handle.startsWith(before) && /^[A-Z]/.test(name)) {
+      const prefix = prefixOf(role);
+      let handle = prefix + name;
+      for (let i = 2, other; (other = named(entries, handle.toLowerCase())) && other !== entry; i++) handle = `${prefix}${name}${i}`;
+      setHandle(entry, handle);
+    }
+    return entry.handle;
+  }, path);
+}
+
+/** The registry's agent for a word: its ID, or a name of it in any case. */
 export function findEntry(entries: AgentEntry[], word: string): AgentEntry | undefined {
-  const lower = word.toLowerCase();
-  return entries.find((entry) => entry.id === word || entry.handle.toLowerCase() === lower);
+  return entries.find((entry) => entry.id === word) ?? named(entries, word.toLowerCase());
 }

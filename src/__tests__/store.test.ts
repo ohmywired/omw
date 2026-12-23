@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, utimesSync, w
 import { join } from 'node:path';
 import { lastWords } from '../lib/conversation.ts';
 import { shortId } from '../lib/ids.ts';
-import { curatedNames, editRegistry, HandlePool, prefixOf, readRegistry } from '../lib/registry.ts';
+import { claimAgent, curatedNames, editRegistry, HandlePool, prefixOf, readRegistry, rename, setRole } from '../lib/registry.ts';
 import {
   delivered,
   markDelivered,
@@ -141,6 +141,17 @@ test('a routine queues a message for a plugin, named plainly, or not at all, whi
   expect(() => queueMessage('agt_x', { ...SHELL, plugin: 'x><omw_y' }, 't', root)).toThrow('Invalid plugin name');
   expect(queuedCount('agt_x', root)).toBe(1);
   expect(queuedCount('agt_nobody', root)).toBe(0);
+});
+
+test('a new agent never gets a name another has or had, and a role takes the next free one', async () => {
+  const path = join(root, 'agents.json');
+  const start = (names: string[]) => ({ folder: '/f', pane: null, session: null, harness: 'omp', mint: () => ({ names }) });
+  const first = await claimAgent(start(['Neo']), () => true, path);
+  await rename(first.id, 'Atlas', path);
+  expect((await claimAgent(start(['Neo', 'atlas']), () => true, path)).handle).toMatch(/^(Neo|atlas)2$/);
+  const [ada, other] = [await claimAgent(start(['AgentAda']), () => true, path), await claimAgent(start(['LeadAda']), () => true, path)];
+  expect(await setRole(ada.id, 'lead', path)).toBe('LeadAda2');
+  expect(readRegistry(path).find((entry) => entry.id === other.id)!.handle).toBe('LeadAda');
 });
 
 test('a registry that is not one stops every edit, and stays as it was', async () => {

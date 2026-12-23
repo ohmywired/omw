@@ -1,8 +1,8 @@
-import { callerOf } from '../lib/caller.ts';
 import type { Command } from '../lib/command.ts';
 import { DEFAULT_GROUP, fenced, GROUP_NAME, memberOf, rulesFrom } from '../lib/groups.ts';
 import { NAME } from '../lib/name.ts';
-import { editGroups, findEntry, readRegistry } from '../lib/registry.ts';
+import { editGroups } from '../lib/registry.ts';
+import { targetOf } from '../lib/target.ts';
 
 /**
  * Joins or leaves a group. An agent changes only its own groups, never a closed group's, and an agent in a closed group
@@ -20,18 +20,10 @@ export async function changeGroup(args: string[], join: boolean): Promise<number
     console.error(`Invalid group name "${group}": use lower case letters, digits, - and _, starting with a letter.`);
     return 1;
   }
-  const entries = readRegistry();
-  const { entry: me, why } = callerOf(entries);
-  const target = word === undefined ? me : findEntry(entries, word);
-  if (!target) {
-    console.error(word === undefined ? `Not running as an agent${why ? `: ${why}` : '.'} Name the agent.\n${usage}` : `No agent named "${word}".`);
-    return 1;
-  }
+  const found = targetOf(word, usage);
+  if (!found) return 1;
+  const { entries, me, target } = found;
   if (me) {
-    if (target.id !== me.id) {
-      console.error(`Refused: an agent can only change its own groups. The owner changes ${target.handle}'s from a shell.`);
-      return 1;
-    }
     // The rules of the group, as the plugins of this agent's folder and of the group's members say.
     const rules = rulesFrom(entries, [me.folder]);
     if (rules(group).closed) {
@@ -61,7 +53,7 @@ export async function changeGroup(args: string[], join: boolean): Promise<number
 
 export const joinCommand: Command = {
   name: 'join',
-  summary: 'Joins a group; agents in a group can message each other (an agent joins itself; from a shell, name the agent)',
+  summary: 'Adds an agent (you, if you name none) to a group, made if new; agents sharing one can message each other',
   usage: '<group> [<agent>]',
   run: (args) => changeGroup(args, true),
 };

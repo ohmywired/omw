@@ -81,6 +81,8 @@ export function envelope(message: Message, mark: string): string {
 
 /** The agent as its system prompt and status line show it, read again when the registry changes. */
 export interface Membership {
+  /** Its entry in the registry. */
+  entry: AgentEntry;
   groups: string[];
   /** The closed group it is in, if any: then only the owner changes its groups. */
   fenced: string | undefined;
@@ -107,7 +109,8 @@ export function systemPromptLines(mark: string, handle: string, membership: Memb
       ? `- You are ${handle}, in ${groups.length === 1 ? 'the group' : 'the groups'} ${groups.join(', ')}: you can message ` +
         'the agents you share a group with.'
       : `- You are ${handle}: you can message other agents on this machine.`,
-    `- \`${NAME} agents\` lists them, with each one's groups, folder, whether it is working, and what it last said.`,
+    `- When the owner gives you a name or a role, run \`${NAME} rename <name>\` or \`${NAME} role <role>\`.`,
+    `- \`${NAME} agents\` lists them: groups, folder, state, last reply.`,
     `- \`${NAME} msg <handle> "<text>"\` messages one: it reaches the agent at its next step if it is working, or wakes ` +
       'it if idle. Answer an agent\'s message this way: your reply itself goes to your terminal only.',
     membership.fenced
@@ -173,7 +176,7 @@ export function membershipReader(registry: string, plugins: Loaded[]): (id: stri
       if (part) status.push(part);
     }
     stamp = now;
-    view = { groups, fenced: fenced(groups, rules), lines, status: status.join(' · ') };
+    view = { entry, groups, fenced: fenced(groups, rules), lines, status: status.join(' · ') };
     return view;
   };
 }
@@ -324,11 +327,12 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     return draftPaths(me!.id, root);
   }
 
-  /** Its membership now; a change shows on the status line. */
+  /** Its membership now; a change shows on the status line, and in the entry its plugins hold. */
   function lookAtGroups() {
     const view = options.membership(me!.id);
     if (!view || view === membership) return;
     membership = view;
+    Object.assign(me!, view.entry);
     ctx!.ui.setStatus('agent', view.status);
     options.changed?.();
   }
@@ -731,7 +735,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     } catch (error) {
       ctx?.ui.notify(`inbox: ${(error as Error).message}`, 'error');
     }
-    const view = membership ?? { groups: memberOf(me), fenced: undefined, lines: [], status: me.handle };
+    const view = membership ?? { entry: me, groups: memberOf(me), fenced: undefined, lines: [], status: me.handle };
     return { systemPrompt: [...(event as { systemPrompt: string[] }).systemPrompt, ...systemPromptLines(mark, me.handle, view)] };
   });
 

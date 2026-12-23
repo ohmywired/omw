@@ -5,7 +5,8 @@ ohmywired works without any settings. Here is what you can change, easiest first
 | I want to | Do this |
 |---|---|
 | Give my agents fun names | `omw theme cheese` ([themes](#themes)) |
-| Name them myself | [A three-line file](#your-own-names) |
+| Rename an agent | `omw rename AgentGeorge Atlas` |
+| Choose what new ones are called | [A three-line file](#your-own-names) |
 | Have reviewers, leads, testers | [Roles](#roles) |
 | Keep projects apart | [Groups](#groups) |
 | Show something on the status line | [The status line](#the-status-line) |
@@ -15,13 +16,20 @@ ohmywired works without any settings. Here is what you can change, easiest first
 
 ## How agents get their names
 
-An agent is named the first time it starts, and keeps that name for good: after a restart, a reboot, or when you resume
-its conversation. No two agents ever get the same one.
+An agent is named the first time it starts, and keeps that name after a restart, a reboot, or when you resume its
+conversation. To change it:
+
+```sh
+omw rename AgentGeorge Atlas
+```
+
+Or tell the agent "call yourself Atlas", and it runs `omw rename Atlas`. An agent can only rename itself. Messages to its
+old name still reach it, and no other agent ever gets either name.
 
 You use the name to talk to it: `omw msg AgentGeorge "..."`. Capitals do not matter, so `omw msg agentgeorge` works too.
 
 Without any settings, a name is `Agent` and one of about 2,000 names: `AgentGeorge`, `AgentWhelk`. Everything below
-changes how **new** agents are named. The ones you have keep their names.
+changes how **new** agents are named.
 
 ## Themes
 
@@ -81,6 +89,15 @@ Names can have letters, digits and `-`, and start with a letter.
 
 A role is what an agent is for. It becomes the first half of its name:
 
+```sh
+omw role reviewer AgentGeorge     # now called ReviewerGeorge
+omw role none ReviewerGeorge      # and back
+```
+
+An agent can set its own with `omw role reviewer`, except in a group whose rules go by role: there, only you can.
+
+To give a role to every new agent in a project, put this in a plugin:
+
 ```ts
 export default {
   mint: () => ({ role: 'reviewer' }),   // ReviewerGeorge, ReviewerWhelk
@@ -98,7 +115,7 @@ export default {
 };
 ```
 
-If you pick a theme or your own names too, the agent keeps its role, but its name does not show it.
+An agent you named yourself, or through a theme, can have a role too. Its name just does not show it.
 
 ## Groups
 

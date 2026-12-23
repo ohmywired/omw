@@ -10,6 +10,8 @@ import { installCommand, uninstallCommand } from './install.ts';
 import { joinCommand } from './join.ts';
 import { leave } from './leave.ts';
 import { msg } from './msg.ts';
+import { rename } from './rename.ts';
+import { role } from './role.ts';
 import { theme } from './theme.ts';
 
-export const COMMANDS: Command[] = [msg, agents, groups, joinCommand, leave, inbox, draft, theme, codex, installCommand, uninstallCommand, hook, bridge];
+export const COMMANDS: Command[] = [msg, agents, inbox, rename, role, groups, joinCommand, leave, theme, draft, codex, installCommand, uninstallCommand, hook, bridge];

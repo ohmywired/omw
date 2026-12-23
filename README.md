@@ -142,6 +142,8 @@ Your agents run these. So can you.
 | `omw agents` | Who is here, working or idle, and what each last said |
 | `omw msg <agent> "<text>"` | Sends a message |
 | `omw inbox [<agent>]` | Recent messages, how each arrived, and what is waiting |
+| `omw rename [<agent>] <name>` | Renames an agent. Or tell it "call yourself Atlas" |
+| `omw role <role> [<agent>]` | Makes it a [reviewer, a lead](docs/customize.md#roles) or anything else |
 | `omw join <group>`, `omw leave <group>` | Keeps projects apart: agents message those they share a group with |
 | `omw groups` | Every group, its agents and its rules |
 | `omw draft <agent>` | Shows or replaces an agent's unsent input |

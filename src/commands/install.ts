@@ -54,7 +54,7 @@ export function skillText(skill: string): string {
 const HOOK_EVENTS = { SessionStart: 10, UserPromptSubmit: 10, PostToolUse: 10, Stop: 10, Interrupt: 3, SessionEnd: 3 };
 
 /** Our commands an agent may run without being asked. */
-const AGENT_COMMANDS = ['msg', 'agents', 'groups', 'join', 'leave', 'inbox', 'draft'];
+const AGENT_COMMANDS = ['msg', 'agents', 'groups', 'rename', 'role', 'join', 'leave', 'inbox', 'draft'];
 
 interface HookCommand {
   type: string;

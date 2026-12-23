@@ -3,7 +3,7 @@ import { changeGroup } from './join.ts';
 
 export const leave: Command = {
   name: 'leave',
-  summary: 'Leaves a group (an agent leaves itself; from a shell, name the agent); an agent in no group is in the default one',
+  summary: 'Takes an agent (you, if you name none) out of a group',
   usage: '<group> [<agent>]',
   run: (args) => changeGroup(args, false),
 };

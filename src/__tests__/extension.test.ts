@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { agentInPane } from '../lib/caller.ts';
 import { ENVELOPE_TAG, envVar } from '../lib/name.ts';
 import { loadPluginsFor, PLUGIN_DIR, pluginsFor, type Loaded, type PluginInbox } from '../lib/plugins.ts';
-import { editGroups, readRegistry, type AgentEntry } from '../lib/registry.ts';
+import { editGroups, readRegistry, rename, type AgentEntry } from '../lib/registry.ts';
 import {
   delivered,
   draftPaths,
@@ -49,7 +49,7 @@ const ME = 'agt_ada';
 const ADA: AgentEntry = {
   id: ME, handle: 'AgentAda', role: null, groups: [], folder: '/home/u/Games', harness: 'omp', created: '', pane: 'w1:p1', session: 'test',
 };
-const MEMBERSHIP: Membership = { groups: ['personal'], fenced: undefined, lines: [], status: 'AgentAda' };
+const MEMBERSHIP: Membership = { entry: ADA, groups: ['personal'], fenced: undefined, lines: [], status: 'AgentAda' };
 const SOCKET = '/tmp/omw-test-herdr.sock';
 const PANE = 'w1:p1';
 
@@ -134,7 +134,7 @@ test('a message goes in inside <omw_[plugin_]mark>, no kind for an agent, at to 
 });
 
 test("the system prompt tells the human from the inbox with this session's mark, and the agent who it is and how to reach the others", () => {
-  const view: Membership = { groups: ['gta6', 'tools'], fenced: undefined, lines: ['Context for the group gta6:', 'Built in Godot.'], status: '' };
+  const view: Membership = { entry: ADA, groups: ['gta6', 'tools'], fenced: undefined, lines: ['Context for the group gta6:', 'Built in Godot.'], status: '' };
   const lines = systemPromptLines('k3x9q', 'AgentAda', view).join('\n');
   expect(lines).toContain('Typed at your terminal, with no envelope: the human');
   expect(lines).toContain(`Inside <${ENVELOPE_TAG}_k3x9q ...> or <${ENVELOPE_TAG}_<plugin>_k3x9q ...>: your inbox`);
@@ -143,6 +143,7 @@ test("the system prompt tells the human from the inbox with this session's mark,
   expect(lines).toContain("never the owner's");
   expect(lines).toContain('You are AgentAda, in the groups gta6, tools');
   expect(lines).toMatch(/`\w+ agents` lists them/);
+  expect(lines).toMatch(/run `\w+ rename <name>` or `\w+ role <role>`/);
   expect(lines).toMatch(/`\w+ msg <handle> "<text>"` messages one/);
   expect(lines).toMatch(/`\w+ join <group>`/);
   expect(lines).toEndWith('Context for the group gta6:\nBuilt in Godot.');
@@ -764,6 +765,28 @@ test("a group's rules from another member's folder are imported, never required 
   expect(view?.lines).toEqual(['Context for the group crew:', 'The crew ships Friday.']);
 });
 
+test('an agent renamed as it runs shows and is told its new name, in its plugins too, without a restart', async () => {
+  const folder = join(root, 'proj');
+  writePlugin(folder, 'p.ts', `export default { extension(pi, inbox) { globalThis.renamedInbox = inbox; } };`);
+  const { ctx, statuses } = fakeContext();
+  const around = surroundings(folder);
+  const handlers = new Map<string, (event: object, ctx: InboxContext) => unknown>();
+  const plugins = await loadPluginsFor(folder);
+  const inbox = createInbox(
+    { on: (name: string, handler: never) => void handlers.set(name, handler), sendUserMessage() {} } as never,
+    { identify: (context) => identifyAgent(context, around), membership: membershipReader(around.registry, plugins), plugins, root, timers: false },
+  );
+  await handlers.get('session_start')!({}, ctx);
+  await Bun.sleep(5);
+  const id = readRegistry(around.registry)[0]!.id;
+  await rename(id, 'Atlas', around.registry);
+  inbox.tick(true);
+  expect(statuses.get('agent')).toBe('Atlas');
+  const told = (await handlers.get('before_agent_start')!({ systemPrompt: [] }, ctx)) as { systemPrompt: string[] };
+  expect(told.systemPrompt.join('\n')).toContain('- You are Atlas: you can message');
+  expect((globalThis as unknown as { renamedInbox: { agent: AgentEntry } }).renamedInbox.agent.handle).toBe('Atlas');
+});
+
 test("an agent's membership is read again only when the registry changes: groups, their context, its plugins' lines", async () => {
   const folder = join(root, 'proj');
   writePlugin(folder, 'p.ts', `export default {
@@ -776,10 +799,11 @@ test("an agent's membership is read again only when the registry changes: groups
   const ada = (await identifyAgent(ctx, around))!;
   const read = membershipReader(around.registry, around.plugins);
   const first = read(ada.id);
-  expect(first).toEqual({ groups: ['personal'], fenced: undefined, lines: [`Your folder is ${folder}.`], status: `${ada.handle} · proj` });
+  expect(first).toEqual({ entry: expect.objectContaining({ id: ada.id, handle: ada.handle }), groups: ['personal'], fenced: undefined, lines: [`Your folder is ${folder}.`], status: `${ada.handle} · proj` });
   expect(read(ada.id)).toBe(first);
   await editGroups(ada.id, 'gta6', true, around.registry);
   expect(read(ada.id)).toEqual({
+    entry: expect.objectContaining({ id: ada.id, groups: ['gta6'] }),
     groups: ['gta6'],
     fenced: undefined,
     lines: ['Context for the group gta6:', 'Built in Godot.', `Your folder is ${folder}.`],

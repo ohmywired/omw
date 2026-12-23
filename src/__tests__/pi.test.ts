@@ -15,7 +15,7 @@ const ME = 'omw_ada';
 const ADA: AgentEntry = {
   id: ME, handle: 'AgentAda', role: null, groups: [], folder: '/home/u/Games', harness: 'pi', created: '', pane: 'w1:p1', session: 'test',
 };
-const MEMBERSHIP: Membership = { groups: ['personal'], fenced: undefined, lines: [], status: 'AgentAda' };
+const MEMBERSHIP: Membership = { entry: ADA, groups: ['personal'], fenced: undefined, lines: [], status: 'AgentAda' };
 const GEORGE: Sender = { kind: 'agent', from: 'AgentGeorge', fromId: 'omw_george', fromGroup: 'personal' };
 
 /** A fake Pi running the inbox as Ada: what it was sent, and its events. */

@@ -12,7 +12,6 @@ const USAGE = 'codex';
 
 export const hook: Command = {
   name: 'hook',
-  summary: "Run by Codex's hooks (install --codex), not by hand",
   usage: USAGE,
   async run(args) {
     if (args.length !== 1 || args[0] !== 'codex') {

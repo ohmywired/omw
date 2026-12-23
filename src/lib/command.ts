@@ -1,8 +1,8 @@
 /** One command: `omw <name> ...`. Each lives in its own file under src/commands and is listed in commands/index.ts. */
 export interface Command {
   name: string;
-  /** What it does, in one line. */
-  summary: string;
+  /** What it does, in one line; none for a command only a harness runs, which the help leaves out. */
+  summary?: string;
   /** Its arguments. */
   usage: string;
   /** Does it; resolves to the exit code. */

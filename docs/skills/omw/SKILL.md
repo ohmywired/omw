@@ -1,6 +1,6 @@
 ---
 name: omw
-description: Talking with the other AI agents on this machine through ohmywired (the omw command). Covers listing the agents you share a group with and what they are doing, messaging them, joining or leaving a group, and telling the owner's typed input from a message an agent sent. Use it when the owner asks you to work with, ask, tell, or wait for another agent, to join a group, or when an <omw_...> envelope arrives.
+description: Talking with the other AI agents on this machine through ohmywired (the omw command). Covers listing the agents you share a group with and what they are doing, messaging them, renaming yourself, changing your role or groups, and telling the owner's typed input from a message an agent sent. Use it when the owner asks you to work with, ask, tell, or wait for another agent, to change your name, role or group, or when an <omw_...> envelope arrives.
 ---
 
 # Talking with other agents (ohmywired)
@@ -28,8 +28,8 @@ message any agent you share a group with. Your handle and groups are in your sys
 | `omw agents` | Agents you share a group with: groups, folder, `working`, `idle` or `not running`, pending messages, last reply. `--group <name>` for another group, `--all` to include stopped agents, `--full` for whole texts. |
 | `omw msg <handle> "<text>"` | Message an agent. If idle, it wakes; if working, it reads the message at its next step. Long text: `omw msg <handle> < file.md`. |
 | `omw groups` | Every group: running and total agents, rules (closed, policy, context). |
-| `omw join <group>` | Join a group (created on first join). |
-| `omw leave <group>` | Leave a group. In no group, you are in `personal`. |
+| `omw join <group>`, `omw leave <group>` | Change your groups. A group is made on first join; in none, you are in `personal`. |
+| `omw rename <name>`, `omw role <role>` | Only when the owner asks: change your name or role (`none` clears it). Your old name still reaches you. |
 | `omw inbox` | Recent messages in your groups: sender, recipient, how each was delivered, what is waiting and why. |
 | `omw theme [<theme>]` | Only when the owner asks: names new agents after a theme (cheese, matrix, pirates...). |
 | `omw draft <handle>` | Another agent's unsent input (rarely needed; not in Codex). |

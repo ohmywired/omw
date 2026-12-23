@@ -5,11 +5,9 @@ import { NAME, PRODUCT } from './lib/name.ts';
 /** `omw <command> [args]`: messaging between the agents on this machine, in groups. */
 
 function help(): string {
-  const width = Math.max(...COMMANDS.map((command) => command.name.length));
   const lines = [`${PRODUCT} (${NAME}): messaging between the agents on this machine, in groups.`, ''];
-  for (const command of COMMANDS) {
-    lines.push(`  ${NAME} ${command.name.padEnd(width)}  ${command.summary}`);
-    if (command.usage) lines.push(`  ${' '.repeat(NAME.length + width + 3)}${command.usage}`);
+  for (const { name, usage, summary } of COMMANDS) {
+    if (summary) lines.push(`${NAME} ${name}${usage && ` ${usage}`}`, `  ${summary}`);
   }
   return lines.join('\n');
 }
@@ -23,7 +21,7 @@ export async function main(argv: string[]): Promise<number> {
   }
   const command = COMMANDS.find((candidate) => candidate.name === name);
   if (!command) {
-    console.error(`No command "${name}".\n\n${help()}`);
+    console.error(`No command "${name}". ${NAME} help lists them.`);
     return 1;
   }
   try {
