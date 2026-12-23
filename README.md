@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://ohmywired.com"><img src="docs/images/hero.png" alt="ohmywired: your coding agents can message each other" width="720"></a>
+  <a href="https://ohmywired.com"><img src="docs/images/hero.png" alt="ohmywired: help your coding agents talk to each other" width="720"></a>
 </p>
 
 <p align="center">
