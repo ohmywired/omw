@@ -64,8 +64,9 @@ export default {
   // Return false to keep a starting agent out: no name, no inbox, never listed.
   async admit(start) { return true; },
 
-  // For a new agent, once: its role (used in its name, WorkerGeorge, and in policies) and its first groups.
-  mint(start) { return { role: 'worker', groups: ['business'] }; },
+  // For a new agent, once: its role (used in its name, WorkerGeorge, and in policies), its first groups, and your own
+  // names to pick from.
+  mint(start) { return { role: 'worker', groups: ['business'], names: ['Ada', 'Grace'] }; },
 
   // Text shown after its name on the status line.
   status(agent) { return 'billing'; },
@@ -123,6 +124,30 @@ A group's rules hold everywhere, not just in the folder of the plugin: once a gr
 the machine can join it by itself.
 
 ## Examples
+
+### Choose your agents' names
+
+New agents are called `AgentGeorge`, `AgentWhelk` and so on. To use names you like, save this as
+`~/.agents/omw/plugins/names.ts`:
+
+```ts
+export default {
+  mint: () => ({ names: ['Frodo', 'Sam', 'Merry', 'Pippin'] }),
+};
+```
+
+Each new agent gets one that is free. When all are taken, they start again as `Frodo2`.
+
+To name agents after what they work on, put a file like this in each project instead, as `.agents/omw/plugins/names.ts`.
+The first agent there is `ShopApi`, the next `ShopApi2`:
+
+```ts
+export default {
+  mint: () => ({ names: ['ShopApi'] }),
+};
+```
+
+Names can have letters, digits and `-`, and start with a letter. Agents that already have a name keep it.
 
 ### Keep a workspace out
 

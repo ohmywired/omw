@@ -40,7 +40,9 @@ The agent is also told that these are the sender's words and not yours.
 
 ## Who is who
 
-An agent gets a name the first time it starts in a herdr pane, and nobody else ever gets that name. It keeps it when you:
+An agent gets a name the first time it starts in a herdr pane, and nobody else ever gets that name. You can
+[choose the names](plugins.md#choose-your-agents-names). Behind it is an ID (`omw_k3x9qa`) that never changes;
+its messages are filed under that. An agent keeps both when you:
 
 - resume its conversation, in any pane, or let herdr reopen it after a reboot;
 - start a new agent of the same kind in the same pane and folder.

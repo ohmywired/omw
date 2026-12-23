@@ -643,6 +643,28 @@ test("the plugins of the agent's folder and above keep it out, or give a new age
   expect(await identifyAgent(again.ctx, { ...surroundings(join(root, 'x'), { HERDR_PANE_ID: 'w9:p6' }), inPane: () => false })).toBeNull();
 });
 
+test('a plugin names new agents from its own list, as written, with a number once all are taken; a list that is none is refused', async () => {
+  const folder = join(root, 'shire');
+  writePlugin(folder, 'names.ts', `export default { mint: () => ({ role: 'worker', names: ['Frodo', 'Sam'] }) };`);
+  const named: string[] = [];
+  for (let pane = 1; pane <= 4; pane++) {
+    const { ctx, state } = fakeContext();
+    state.session = `/sessions/shire-${pane}.jsonl`;
+    const agent = (await identifyAgent(ctx, surroundings(folder, { HERDR_PANE_ID: `w5:p${pane}` })))!;
+    expect(agent.role).toBe('worker');
+    named.push(agent.handle);
+  }
+  expect(named.slice(0, 2).sort()).toEqual(['Frodo', 'Sam']);
+  expect(named.slice(2).sort()).toEqual(['Frodo2', 'Sam2']);
+  for (const [index, names] of ["'Frodo'", '[]', "['Mr Frodo']", "['agt_x']"].entries()) {
+    const wrong = join(root, `mordor${index}`);
+    writePlugin(wrong, 'names.ts', `export default { mint: () => ({ names: ${names} }) };`);
+    const { ctx, state } = fakeContext();
+    state.session = `/sessions/mordor-${index}.jsonl`;
+    expect(identifyAgent(ctx, surroundings(wrong, { HERDR_PANE_ID: `w6:p${index}` }))).rejects.toThrow('names.ts: mint');
+  }
+});
+
 test("the machine's plugins, in the home folder, apply to every agent, wherever it runs; once", async () => {
   const home = join(root, 'home');
   writePlugin(home, 'machine.ts', `export default { groups: { business: { closed: true } } };`);

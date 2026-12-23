@@ -12,7 +12,8 @@ import { alive, writeJsonAtomic } from './spool.ts';
  * handle, a prefix and a name in PascalCase (`AgentGeorge`; `WorkerGeorge` for an agent given the role
  * `worker`), which people and agents use. Handles come from one curated list of names (names.txt, beside this file)
  * plus each prefix's easter eggs, are never given twice, even after their agent is gone, compared without case, and
- * once a prefix has used every name the next round adds a number (`AgentGeorge2`).
+ * once a prefix has used every name the next round adds a number (`AgentGeorge2`). A plugin can give names of its own,
+ * used without a prefix (`Frodo`, then `Frodo2`).
  *
  * The registry, `<state>/agents.json`, keeps every agent ever minted; entries are never deleted. Minting reserves the
  * handle under a lock on it, so two runs at once never give out the same one.
@@ -27,6 +28,9 @@ export const EASTER_EGGS: Record<string, readonly string[]> = {
   ],
   Worker: ['Bee', 'Ant', 'Drone', 'Beaver', 'Snake', 'Termite', 'Mole'],
 };
+
+/** A name a plugin may give: what an envelope, a command line and an ID never mix up. */
+export const AGENT_NAME = /^[A-Za-z][A-Za-z0-9-]{0,30}$/;
 
 export const NAMES_FILE = join(import.meta.dirname, 'names.txt');
 
@@ -217,12 +221,19 @@ export async function editRegistry<T>(edit: (entries: AgentEntry[]) => T, path =
   }
 }
 
+/** What plugins give a new agent: its role, its first groups, and the names its own is picked from, used as they are. */
+export interface Given {
+  role?: string;
+  groups?: string[];
+  names?: string[];
+}
+
 /** Where an agent's harness starts, as the extension sees it: what claimAgent finds or mints its agent by. */
 export interface Start {
   /** The ID the agent was started with (`OMW_AGENT_ID`), by whoever started it with one. */
   id?: string;
   /** For a new agent: its role and first groups (its plugins'), asked only when one is minted. */
-  mint?: () => { role?: string; groups?: string[] };
+  mint?: () => Given;
   folder: string;
   /** The conversation omp opened. */
   conversation?: string;
@@ -273,7 +284,8 @@ export function claimAgent(start: Start, running: (id: string) => boolean, path 
 function mint(entries: AgentEntry[], start: Start): AgentEntry {
   const given = start.mint?.() ?? {};
   const role = given.role || null;
-  const handle = new HandlePool(prefixOf(role), entries.map((entry) => entry.handle)).next();
+  const taken = entries.map((entry) => entry.handle);
+  const handle = (given.names ? new HandlePool('', taken, given.names) : new HandlePool(prefixOf(role), taken)).next();
   const entry: AgentEntry = {
     id: `${NAME}_${shortId(AGENT_ID_LENGTH, (candidate) => entries.some((entry) => entry.id === `${NAME}_${candidate}`))}`,
     handle,

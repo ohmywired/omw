@@ -33,7 +33,7 @@ import { inHerdrPane, processStart } from '../lib/processes.ts';
 import { ENVELOPE_TAG, envVar, NAME, PRODUCT } from '../lib/name.ts';
 import { shortId } from '../lib/ids.ts';
 import { loadPluginsFor, pluginName, pluginsLoaded, type Loaded, type PluginHooks, type PluginInbox, type StartInfo } from '../lib/plugins.ts';
-import { claimAgent, readRegistry, registryPath, setConversation, type AgentEntry } from '../lib/registry.ts';
+import { AGENT_NAME, claimAgent, readRegistry, registryPath, setConversation, type AgentEntry, type Given } from '../lib/registry.ts';
 import {
   appendLog,
   draftPaths,
@@ -771,10 +771,15 @@ export async function identifyAgent(ctx: Pick<InboxContext, 'sessionManager'>, a
         );
       },
       mint: () => {
-        const given: { role?: string; groups?: string[] } = {};
+        const given: Given = {};
         for (const { plugin, file } of plugins) {
           const more = plugin.mint?.(start);
           given.role ??= more?.role;
+          if (more?.names && !given.names) {
+            if (!Array.isArray(more.names) || !more.names.length) throw new Error(`Plugin ${file}: mint must return names as a list, with at least one.`);
+            for (const name of more.names) if (!AGENT_NAME.test(name)) throw new Error(`Plugin ${file}: mint returned an invalid name "${name}": use letters, digits and -, starting with a letter, 31 at most.`);
+            given.names = more.names;
+          }
           if (!more?.groups) continue;
           for (const group of more.groups) if (!GROUP_NAME.test(group)) throw new Error(`Plugin ${file}: mint returned an invalid group name "${group}".`);
           given.groups = [...(given.groups ?? []), ...more.groups];
