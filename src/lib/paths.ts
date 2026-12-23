@@ -106,11 +106,6 @@ export function tilde(path: string): string {
   return path === home ? '~' : path.startsWith(`${home}${sep}`) ? `~${path.slice(home.length)}` : path;
 }
 
-/** A path from the config: `~` and `~/...` (or `~\...`) mean the home folder. */
-export function untilde(path: string): string {
-  return path === '~' ? homeDir() : /^~[\\/]/.test(path) ? join(homeDir(), path.slice(2)) : path;
-}
-
 /** Whether `folder` is `prefix` or inside it, on a folder's boundary (Windows: any separator, any case). */
 export function within(folder: string, prefix: string): boolean {
   const rel = relative(prefix, folder);

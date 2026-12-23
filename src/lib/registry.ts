@@ -10,7 +10,7 @@ import { alive, writeJsonAtomic } from './spool.ts';
 /**
  * Who is who. Every agent has an ID, opaque and lasting, which its records (its inbox among them) hang on; and a
  * handle, a prefix and a name in PascalCase (`AgentGeorge`; `WorkerGeorge` for an agent given the role
- * `worker`), which people and agents use. Handles come from one curated list of names (names.txt, beside this file)
+ * `worker`), which people and agents use. Handles come from one curated list of names (default_names.txt, beside this file)
  * plus each prefix's easter eggs, are never given twice, even after their agent is gone, compared without case, and
  * once a prefix has used every name the next round adds a number (`AgentGeorge2`). A plugin can give names of its own,
  * used without a prefix (`Frodo`, then `Frodo2`).
@@ -29,11 +29,11 @@ export const EASTER_EGGS: Record<string, readonly string[]> = {
   Worker: ['Bee', 'Ant', 'Drone', 'Beaver', 'Snake', 'Termite', 'Mole'],
 };
 
-export const NAMES_FILE = join(import.meta.dirname, 'names.txt');
+export const NAMES_FILE = join(import.meta.dirname, 'default_names.txt');
 
 let names: string[] | null = null;
 
-/** The curated names, as names.txt lists them. */
+/** The curated names, as default_names.txt lists them. */
 export function curatedNames(): string[] {
   names ??= readFileSync(NAMES_FILE, 'utf8').split('\n').map((line) => line.trim()).filter(Boolean);
   return names;
