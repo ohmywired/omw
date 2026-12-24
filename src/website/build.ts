@@ -1,5 +1,6 @@
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { THEMES } from '../lib/themes.ts';
 
 /**
  * Builds ohmywired.com into `<out>`: the landing page, and the docs from the repository's own Markdown, so the site and
@@ -80,6 +81,11 @@ const footer = `<footer class="bottom"><div>
       <nav aria-label="Footer">${PAGES.map((page) => `<a href="${page.path}">${page.name}</a>`).join('')}<a href="${REPOSITORY}" data-umami-event="github" data-umami-event-where="bottom">GitHub</a></nav>
     </div></footer>`;
 
+/** The themes of `omw theme`, each a button that carries what a status line needs to show it. */
+const themes = Object.entries(THEMES)
+  .map(([name, { icon, names }]) => `<button type="button" data-theme="${name}" data-icon="${icon}" data-names="${names.slice(0, 2).join(' ')}" aria-pressed="${name === 'cheese'}">${icon} ${name}</button>`)
+  .join('');
+
 /** A page's Markdown. The README opens with a banner for GitHub, up to its mark; the site has its own title. */
 const markdownOf = (page: Page) => readFileSync(join(ROOT, page.source), 'utf8').replace(/^[\s\S]*<!-- docs -->/, '# Get started');
 
@@ -158,7 +164,7 @@ export function build(out: string): void {
   // On a dark tile, to be seen in a light browser too. public/favicon.ico (16, 32 and 48 px) is this, for what reads only that.
   const tile = '<rect width="32" height="32" rx="7" fill="#0c0c0a"/><g transform="translate(3.2 3.2) scale(.8)">';
   put('favicon.svg', LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('><path', `>${tile}<path`).replace('</svg>', '</g></svg>'));
-  put('index.html', readFileSync(join(HERE, 'index.html'), 'utf8').replace('{{header}}', header('/')).replace('{{footer}}', footer).replace('{{analytics}}', ANALYTICS));
+  put('index.html', readFileSync(join(HERE, 'index.html'), 'utf8').replace('{{header}}', header('/')).replace('{{footer}}', footer).replace('{{analytics}}', ANALYTICS).replace('{{themes}}', themes));
   for (const page of PAGES) {
     put(`${page.path}.html`, docsPage(page));
     // The Markdown itself, for agents: they read it better than HTML.

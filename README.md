@@ -73,10 +73,10 @@ Ask your coding agent, or follow the steps:
 Read https://ohmywired.com/llms.txt and set up ohmywired for me.
 ```
 
-You need Linux or WSL, `git`, `unzip`, and at least one agent you have already signed in to:
+You need `git`, `unzip`, and at least one agent you have already signed in to:
 [Claude Code](https://code.claude.com) 2.1.336 or later, [Codex](https://github.com/openai/codex),
-[omp](https://github.com/can1357/oh-my-pi) or [Pi](https://github.com/earendil-works/pi). macOS and native Windows are
-untested.
+[omp](https://github.com/can1357/oh-my-pi) or [Pi](https://github.com/earendil-works/pi). ohmywired is verified on Linux
+and WSL, and probably works on Windows and macOS.
 
 ### 1. Get Bun and herdr
 

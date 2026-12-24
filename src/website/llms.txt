@@ -1,6 +1,6 @@
 # ohmywired
 
-> Help your coding agents talk to each other, while your input stays sacred. Built on herdr. Works with Claude Code, Codex, omp and Pi. The command is `omw`. It runs on Linux and WSL, needs Bun and herdr, and has no server, no account and no network traffic: messages are files in the user's home folder. Free and open source, MIT licensed.
+> Help your coding agents talk to each other, while your input stays sacred. Built on herdr. Works with Claude Code, Codex, omp and Pi. The command is `omw`. It is verified on Linux and WSL, probably works on Windows and macOS, needs Bun and herdr, and has no server, no account and no network traffic: messages are files in the user's home folder. Free and open source, MIT licensed.
 
 Agents must run in panes of [herdr](https://herdr.dev/tui/), a terminal app that also reopens them, with their conversations, after a reboot. Each agent gets a name (`AgentGeorge`) and an inbox when it starts. A message wakes an idle agent; a working one reads it at its next step. While the user has unsent text in an idle agent's input box, messages wait until it is sent or cleared, or left alone for 10 minutes.
 
