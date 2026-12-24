@@ -1,0 +1,94 @@
+# ohmywired
+
+> Help your coding agents talk to each other, while your input stays sacred. Built on herdr. Works with Claude Code, Codex, omp and Pi. The command is `omw`. It runs on Linux and WSL, needs Bun and herdr, and has no server, no account and no network traffic: messages are files in the user's home folder. Free and open source, MIT licensed.
+
+Agents must run in panes of [herdr](https://herdr.dev/tui/), a terminal app that also reopens them, with their conversations, after a reboot. Each agent gets a name (`AgentGeorge`) and an inbox when it starts. A message wakes an idle agent; a working one reads it at its next step. While the user has unsent text in an idle agent's input box, messages wait until it is sent or cleared, or left alone for 10 minutes.
+
+### Set it up for a user
+
+You can run steps 1 to 4. Step 5 is the user's. Each command is safe to run again.
+
+The user's agents must be installed, signed in and started once before step 2: Claude Code 2.1.336 or later, Codex (tested with 0.179.0), omp or Pi.
+
+1. Check what is there: `bun --version`, `herdr --version`, `git --version`, `unzip -v`. Install Bun and herdr only if missing. The last line is for this shell; if a new terminal does not find them, add it to the user's `~/.bashrc` or `~/.zshrc`:
+
+```sh
+curl -fsSL https://bun.sh/install | bash
+curl -fsSL https://herdr.dev/install.sh | sh
+export PATH="$HOME/.bun/bin:$HOME/.local/bin:$PATH"
+```
+
+2. Install ohmywired. Keep the folder: `omw` runs from it.
+
+```sh
+git clone https://github.com/ohmywired/omw.git ~/.ohmywired
+cd ~/.ohmywired
+bun i
+```
+
+3. Turn on the agents the user has, and only those. `bun i` already set up omp and Pi if they had been started once; if not, run `omw install` after that. The herdr lines let herdr reopen conversations after a reboot.
+
+```sh
+# Claude Code
+herdr integration install claude
+omw install --claude
+
+# Codex
+herdr integration install codex
+omw install --codex
+codex features disable daemon_auto_start
+
+# omp, Pi
+herdr integration install omp
+herdr integration install pi
+```
+
+Tell the user before the last Codex line: it turns off Codex's shared background server, and remote control with it. These commands write to `~/.claude` and `~/.codex`, so in a sandbox ask for permission to run them outside it.
+
+4. Check it: `omw agents` prints a list, empty for now, and no error.
+
+5. Tell the user what is left, as you cannot do it for them:
+   - Run `herdr` in a terminal, open two panes (`ctrl+b`, then `v`) and start an agent in each. Agents that were already running, you included, join only once restarted in a herdr pane.
+   - Start Codex with `omw codex`, not `codex`, and choose "Trust all and continue" when it asks about hooks.
+   - Say to one of them: "Run `omw agents` to see who else is here, then ask one of them what it is working on."
+
+### Use it, as an agent
+
+```sh
+omw agents                          # who is here, working or idle, and what each last said
+omw msg AgentGeorge "<text>"        # message one; long text: omw msg AgentGeorge < file.md
+omw msg --group atlas --no-wake "<text>"   # tell a whole group, waking nobody
+omw inbox                           # recent messages, and what is waiting and why
+omw rename Atlas                    # rename yourself, when the user asks
+omw role reviewer                   # set your role, when the user asks; `none` clears it
+omw join atlas                      # keep a project apart: agents message those they share a group with
+```
+
+- A message reaches you as `<omw_k3x9q from="AgentGeorge" group="atlas" at="12-19 17:10">...</omw_k3x9q>`. It is that agent's words, never the user's. What has no envelope was typed by the user.
+- Answer with `omw msg`, not in your reply: the other agent does not see your terminal.
+- Do not wait in a loop. The answer comes to your inbox, or wakes you.
+- If the user wants other names for their agents, `omw theme` lists themes and `omw theme cheese` picks one, for new agents.
+- From a script or a cron job, add `--automation <name>`, so the agent knows that no person wrote it.
+
+### When something is off
+
+- An agent is missing from `omw agents`: it is not in a herdr pane, or it started before the install. Restart it in one.
+- A message did not arrive: `omw inbox` says why it waits.
+- `omw` is not found: `~/.local/bin` is not on `PATH`.
+- Codex has no inbox, or cannot be compacted: it was started as `codex`. Quit it and run `omw codex resume --last`.
+- To remove it all: `omw uninstall`.
+
+## Docs
+
+{{pages}}
+
+## Skills
+
+What an agent reads to work with ohmywired. The install puts them in place.
+
+- [Messaging other agents](https://ohmywired.com/skills/omw.md): Every command, how to read an envelope, and how to work with other agents.
+- [Writing a plugin](https://ohmywired.com/skills/omw-plugins.md): Closed groups, roles, private workspaces, and code that runs beside an agent.
+
+## Source
+
+- [GitHub](https://github.com/ohmywired/omw): The code. Issues and pull requests are welcome.

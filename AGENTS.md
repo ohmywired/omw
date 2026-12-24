@@ -25,7 +25,8 @@ Two things matter more than anything else here:
 | `src/lib/plugins.ts` | The plugin API, documented in `docs/plugins.md` |
 | `src/lib/name.ts` | The command's name. Folders, variables and the envelope's tag come from it: never write `omw` elsewhere in code |
 | `src/commands/install.ts` | What `bun i` runs. No shell scripts and no symlinks, so that it can work on every system |
-| `docs/skills/` | The skills it installs for agents: `omw` to use it, `omw-plugins` to write a plugin |
+|`docs/skills/`|The skills it installs for agents: `omw` to use it, `omw-plugins` to write a plugin|
+|`src/website/`|ohmywired.com, its docs built from this repo's Markdown. Vercel deploys `main` (`vercel.json`)|
 
 ## Rules
 

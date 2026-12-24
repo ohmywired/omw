@@ -1,0 +1,190 @@
+import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+
+/**
+ * Builds ohmywired.com into `<out>`: the landing page, and the docs from the repository's own Markdown, so the site and
+ * the repository never say different things. `bun src/website/build.ts <out>`.
+ */
+
+const HERE = import.meta.dirname;
+const ROOT = join(HERE, '..', '..');
+const SITE = 'https://ohmywired.com';
+const REPOSITORY = 'https://github.com/ohmywired/omw';
+
+interface Page {
+  /** Its Markdown, from the repository's root. */
+  source: string;
+  /** Its address on the site. */
+  path: string;
+  /** Its name in the docs' menu. */
+  name: string;
+  title: string;
+  description: string;
+}
+
+const PAGES: Page[] = [
+  {
+    source: 'README.md',
+    path: '/docs',
+    name: 'Get started',
+    title: 'Install ohmywired',
+    description: 'Install ohmywired, turn it on for Claude Code, Codex, omp or Pi, and have your agents message each other.',
+  },
+  {
+    source: 'docs/customize.md',
+    path: '/docs/customize',
+    name: 'Make it yours',
+    title: 'Make ohmywired yours',
+    description: 'Themes and names for your agents, roles, groups, the status line, and instructions they share.',
+  },
+  {
+    source: 'docs/how-it-works.md',
+    path: '/docs/how-it-works',
+    name: 'How it works',
+    title: 'How ohmywired works',
+    description: 'How agents get their identity, when messages are delivered, what the envelope guarantees and what it does not.',
+  },
+  {
+    source: 'docs/plugins.md',
+    path: '/docs/plugins',
+    name: 'Plugins',
+    title: 'ohmywired plugins',
+    description: 'Close a group, set who may message whom, keep a workspace private, or run your own code beside an agent, such as compacting it with a handoff.',
+  },
+  {
+    source: 'docs/design.md',
+    path: '/docs/design',
+    name: 'Design choices',
+    title: 'ohmywired design choices',
+    description: 'Why ohmywired queues messages instead of typing into panes, and why it is built on herdr and Bun.',
+  },
+];
+
+/**
+ * Counts visits in Umami, which sets no cookie: only on the site itself, and not for a browser that asks not to be
+ * tracked. An element with `data-umami-event` counts its clicks. vercel.json's policy names this host.
+ */
+const ANALYTICS =
+  '<script defer src="https://analytics.sambatista.com/script.js" data-website-id="32979c87-169e-4cc8-9a7a-ed7bf013c657" data-domains="ohmywired.com" data-do-not-track="true" data-exclude-hash="true"></script>';
+
+const LOGO =
+  '<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M4 5h24v17h-5v5H9v-5H4z" fill="none" stroke="#ffcb2e" stroke-width="3" stroke-linejoin="round"/><path d="M10 6v6M14 6v6M18 6v6M22 6v6" stroke="#ffcb2e" stroke-width="2"/></svg>';
+
+const header = (here: string) => `<header class="top"><div>
+      <a class="brand" href="/">${LOGO}ohmywired</a>
+      <nav aria-label="Main"><a href="/docs"${here.startsWith('/docs') ? ' aria-current="true"' : ''}>Docs</a><a href="${REPOSITORY}" data-umami-event="github" data-umami-event-where="top">GitHub</a></nav>
+    </div></header>`;
+
+const footer = `<footer class="bottom"><div>
+      <p>Made by <a href="https://sambatista.com">Samuel Batista</a>. Free and open source, MIT licensed. No cookies here.</p>
+      <nav aria-label="Footer">${PAGES.map((page) => `<a href="${page.path}">${page.name}</a>`).join('')}<a href="${REPOSITORY}" data-umami-event="github" data-umami-event-where="bottom">GitHub</a></nav>
+    </div></footer>`;
+
+/** A page's Markdown. The README opens with a banner for GitHub, up to its mark; the site has its own title. */
+const markdownOf = (page: Page) => readFileSync(join(ROOT, page.source), 'utf8').replace(/^[\s\S]*<!-- docs -->/, '# Get started');
+
+/** A page's Markdown for agents, each link a whole address: another page's Markdown, else the file in the repository. */
+function markdownPage(page: Page): string {
+  return markdownOf(page).replace(/(\]\()([^)\s]+)\)/g, (_, start: string, href: string) => {
+    if (href.startsWith('docs/images/')) return `${start}${SITE}/images/${href.slice('docs/images/'.length)})`;
+    if (href.startsWith('#')) return `${start}${href})`;
+    const [address = '', anchor] = linkOnSite(href, page.source).split('#');
+    return `${start}${address.startsWith('/') ? `${SITE}${address}.md` : address}${anchor ? `#${anchor}` : ''})`;
+  });
+}
+
+/** A link in the Markdown as the site serves it: another page of the docs, else the file in the repository. */
+function linkOnSite(href: string, source: string): string {
+  if (/^(https?:|#|mailto:)/.test(href)) return href;
+  const [file = '', anchor] = href.split('#');
+  const target = join(dirname(source), file);
+  const page = PAGES.find((candidate) => candidate.source === target);
+  return `${page ? page.path : `${REPOSITORY}/blob/main/${target}`}${anchor ? `#${anchor}` : ''}`;
+}
+
+function docsPage(page: Page): string {
+  const body = Bun.markdown
+    .html(markdownOf(page), { headings: true })
+    .replaceAll('src="docs/images/', 'src="/images/')
+    .replace(/(<a href=")([^"]+)"/g, (_, start: string, href: string) => `${start}${linkOnSite(href, page.source)}"`)
+    .replaceAll('<table>', '<div class="table"><table>')
+    .replaceAll('</table>', '</table></div>');
+  const menu = PAGES.map((other) => `<a href="${other.path}"${other === page ? ' aria-current="page"' : ''}>${other.name}</a>`).join('');
+  return shell(page.path, page.title, page.description, `<main id="main" class="docs"><aside aria-label="Docs">${menu}</aside><article>${body}</article></main>`);
+}
+
+function shell(path: string, title: string, description: string, main: string, index = true): string {
+  return `<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>${title}</title>
+    <meta name="description" content="${description}" />
+    ${index ? `<link rel="canonical" href="${SITE}${path}" />\n    <link rel="alternate" type="text/markdown" href="${path}.md" />\n    <link rel="describedby" type="text/markdown" href="/llms.txt" />` : '<meta name="robots" content="noindex" />'}
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="ohmywired" />
+    ${index ? `<meta property="og:url" content="${SITE}${path}" />` : ''}
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:image" content="${SITE}/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="theme-color" content="#0c0c0a" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="stylesheet" href="/style.css" />
+    ${ANALYTICS}
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    ${header(path)}
+    ${main}
+    ${footer}
+  </body>
+</html>
+`;
+}
+
+export function build(out: string): void {
+  rmSync(out, { recursive: true, force: true });
+  mkdirSync(join(out, 'docs'), { recursive: true });
+  const put = (path: string, text: string) => writeFileSync(join(out, path), text);
+  cpSync(join(HERE, 'public'), out, { recursive: true });
+  cpSync(join(ROOT, 'docs', 'images'), join(out, 'images'), { recursive: true });
+  for (const file of ['style.css', 'site.js']) cpSync(join(HERE, file), join(out, file));
+  // On a dark tile, to be seen in a light browser too. public/favicon.ico (16, 32 and 48 px) is this, for what reads only that.
+  const tile = '<rect width="32" height="32" rx="7" fill="#0c0c0a"/><g transform="translate(3.2 3.2) scale(.8)">';
+  put('favicon.svg', LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('><path', `>${tile}<path`).replace('</svg>', '</g></svg>'));
+  put('index.html', readFileSync(join(HERE, 'index.html'), 'utf8').replace('{{header}}', header('/')).replace('{{footer}}', footer).replace('{{analytics}}', ANALYTICS));
+  for (const page of PAGES) {
+    put(`${page.path}.html`, docsPage(page));
+    // The Markdown itself, for agents: they read it better than HTML.
+    put(`${page.path}.md`, markdownPage(page));
+  }
+  put(
+    '404.html',
+    shell('/404', 'Nothing here: ohmywired', 'This page does not exist.', '<main id="main" class="missing"><h1>Nothing is plugged in here.</h1><p class="lead">This page does not exist. <a href="/">Go to the start</a> or <a href="/docs">read the docs</a>.</p></main>', false),
+  );
+  put('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
+  put(
+    'sitemap.xml',
+    `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${['/', ...PAGES.map((page) => page.path)].map((path) => `  <url><loc>${SITE}${path}</loc></url>`).join('\n')}\n</urlset>\n`,
+  );
+  mkdirSync(join(out, 'skills'));
+  for (const skill of ['omw', 'omw-plugins']) cpSync(join(ROOT, 'docs', 'skills', skill, 'SKILL.md'), join(out, 'skills', `${skill}.md`));
+  const pages = PAGES.map((page) => `- [${page.name}](${SITE}${page.path}.md): ${page.description}`).join('\n');
+  put('llms.txt', readFileSync(join(HERE, 'llms.txt'), 'utf8').replace('{{pages}}', pages));
+}
+
+if (import.meta.main) {
+  const out = process.argv[2];
+  if (!out) {
+    console.error('Usage: bun src/website/build.ts <folder to write>');
+    process.exit(1);
+  }
+  build(out);
+  console.log(`Built ${out}`);
+}
