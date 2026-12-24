@@ -104,10 +104,10 @@ export type Route = { via: string | null } | { refused: string };
 /**
  * Whether a message may go from `from` (with the sending agent's entry, if an agent) to `to`. An agent reaches the
  * agents it shares a group with, as one of those groups lets it; a shell or one of the owner's routines, any agent one
- * of whose groups takes it.
+ * of whose groups takes it. With `within`, a group both are in, only that one counts.
  */
-export function route(from: Sender, fromEntry: AgentEntry | undefined, to: AgentEntry, rules: RulesOf): Route {
-  const theirs = memberOf(to);
+export function route(from: Sender, fromEntry: AgentEntry | undefined, to: AgentEntry, rules: RulesOf, within?: string): Route {
+  const theirs = within === undefined ? memberOf(to) : [within];
   const mine = from.kind === 'agent' && fromEntry ? memberOf(fromEntry) : null;
   const role = from.kind === 'automation' ? 'automation' : fromEntry ? roleOf(fromEntry) : 'unregistered';
   let refused: string | null = null;

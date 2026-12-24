@@ -79,15 +79,16 @@ function fakeContext() {
 
 /** omp, faked, running the inbox as AgentAda: what it sent as user messages (each starting a turn) and as asides. */
 async function fakeOmp(record?: (id: string, conversation: string) => Promise<void>, plugins: Loaded[] = []) {
-  const handlers = new Map<string, (event: unknown, ctx: InboxContext) => unknown>();
+  const handlers = new Map<string, ((event: unknown, ctx: InboxContext) => unknown)[]>();
   const sent: string[] = [];
   const asides: string[] = [];
   const { ctx, state, widgets, statuses, notes } = fakeContext();
   const pi: InboxPi = {
-    on: (event, handler) => void handlers.set(event, handler),
+    on: (event, handler) => void handlers.set(event, [...(handlers.get(event) ?? []), handler]),
     sendUserMessage: (text, options) => void (options?.deliverAs === 'aside' ? asides : sent).push(text),
   };
   const inbox = createInbox(pi, {
+    opening: true,
     identify: async () => ADA,
     membership: () => MEMBERSHIP,
     plugins,
@@ -97,10 +98,15 @@ async function fakeOmp(record?: (id: string, conversation: string) => Promise<vo
     socket: SOCKET,
     record,
   });
-  handlers.get('session_start')!({}, ctx);
+  /** What the last handler of an event answers. */
+  const emit = (event: string, payload: unknown = {}) => {
+    let answer: unknown;
+    for (const handler of handlers.get(event)!) answer = handler(payload, ctx);
+    return answer;
+  };
+  emit('session_start');
   await inbox.started;
   expect(notes).toEqual([]);
-  const emit = (event: string, payload: unknown = {}) => handlers.get(event)!(payload, ctx);
   return { inbox, state, sent, asides, widgets, statuses, notes, emit };
 }
 
@@ -318,6 +324,48 @@ test('a message given mid-turn whose turn ends before taking it in wakes the age
   omp.emit('agent_end');
   later(6_000, () => omp.inbox.tick(true));
   expect(omp.sent.length).toBe(1);
+});
+
+test('a notice makes no request of its own: it waits for a turn something else starts, or for tools to run in one', async () => {
+  const omp = await fakeOmp();
+  const notice = (text: string) => queueMessage(ME, GEORGE, text, root, undefined, undefined, true);
+  const starts = () => (omp.emit('before_agent_start', { systemPrompt: [] }) as { message?: { content: string } }).message?.content;
+  notice('the stack moved');
+  omp.state.editor = 'half a thought';
+  omp.inbox.tick(true);
+  expect(omp.widgets.get('inbox')).toBeUndefined();
+  omp.state.editor = '';
+  later(INPUT_STALE_MS, () => omp.inbox.tick(true));
+  expect(omp.inbox.wants()).toBe(false);
+  // A message sent after it is not held up by it, and the turn it starts takes the notice in with its first request.
+  queueMessage(ME, GEORGE, 'look at the map', root);
+  omp.inbox.tick(true);
+  expect(omp.sent).toEqual([expect.stringContaining('\nlook at the map\n')]);
+  const first = starts()!;
+  expect(first).toMatch(/^<omw_\w{5} from="AgentGeorge" at="[^"]+">\nthe stack moved\n<\/omw_/);
+  // Asked again before omp took it, the same; taken from the queue once it is in the conversation.
+  expect(starts()).toBe(first);
+  expect(queued(ME, root)).toHaveLength(1);
+  omp.state.idle = false;
+  omp.emit('agent_start');
+  omp.emit('turn_start');
+  omp.emit('message_start', { message: { role: 'custom', content: first } });
+  expect(queued(ME, root)).toEqual([]);
+  // During a reply that may be the last one it waits; while tools run, it goes in.
+  notice('and back');
+  omp.inbox.tick(true);
+  expect(omp.asides).toEqual([]);
+  omp.emit('tool_execution_start');
+  omp.inbox.tick(true);
+  expect(omp.asides).toEqual([expect.stringContaining('\nand back\n')]);
+  omp.emit('turn_start');
+  notice('for the next turn');
+  omp.inbox.tick(true);
+  omp.state.idle = true;
+  omp.emit('agent_end');
+  later(60_000, () => omp.inbox.tick(true));
+  expect([omp.sent.length, omp.asides.length]).toEqual([1, 1]);
+  expect(starts()).toContain('\nfor the next turn\n');
 });
 
 test('an aside a later step took in never wakes the agent again', async () => {

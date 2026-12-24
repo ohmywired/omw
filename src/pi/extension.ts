@@ -69,16 +69,17 @@ export function asOmp(pi: PiApi): InboxPi {
       }
       pi.on(event, async (value, ctx) => {
         const { systemPromptOptions } = value as { systemPromptOptions: { sections: Record<string, string> } };
-        const result = (await handler({ ...(value as object), systemPrompt: [] }, contextOf(ctx))) as { systemPrompt?: string[] } | undefined;
+        const result = (await handler({ ...(value as object), systemPrompt: [] }, contextOf(ctx))) as { systemPrompt?: string[]; message?: object } | undefined;
         if (!result?.systemPrompt) return;
         const { sections } = systemPromptOptions;
         const lines = result.systemPrompt.join('\n');
         // The options are made anew each run: what is there came from a plugin of this run.
         sections[PRODUCT] = sections[PRODUCT] ? `${sections[PRODUCT]}\n${lines}` : lines;
+        return result.message && { message: result.message };
       });
     },
     // Both cases at once: an agent that started or ended a turn meanwhile still gets it.
-    sendUserMessage: (text) => pi.sendMessage({ customType: NAME, content: text, display: true }, { triggerTurn: true, deliverAs: 'steer' }),
+    sendUserMessage: (text, options) => pi.sendMessage({ customType: NAME, content: text, display: true }, { triggerTurn: !options?.notice, deliverAs: 'steer' }),
   };
 }
 
@@ -120,6 +121,7 @@ export default function extension(pi: PiApi): void {
     membership: membershipReader(registry, plugins),
     plugins,
     record: (id, conversation) => setConversation(id, conversation),
+    opening: true,
     takenIn,
   });
 }

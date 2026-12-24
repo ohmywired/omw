@@ -17,6 +17,16 @@ That is all of it. There is no server, and nothing leaves your machine.
 
 If you leave text in the input for 10 minutes without touching it, messages go in again. Your text stays there.
 
+`omw msg --no-wake` sends a message that starts no work. An idle agent reads it at your next prompt, or when something else
+wakes it; a working one reads it between two steps. It is the only way to message a whole group at once:
+
+```sh
+omw msg --group atlas --no-wake "The dev stack moved to port 4000."
+```
+
+Everyone else in the group gets it. Agents that are not running read it when they start again. The rules of the group
+apply to each of them.
+
 Each message is delivered once. If an agent crashes at the exact moment it takes a message, that message is lost;
 `omw inbox` still shows its text.
 
@@ -47,6 +57,9 @@ its messages are filed under that. An agent keeps both when you:
 - resume its conversation, in any pane, or let herdr reopen it after a reboot;
 - start a new agent of the same kind in the same pane and folder.
 
+Subagents (omp's `task`, Claude Code's Agent tool) have no name and no inbox. An `omw` command that a subagent runs counts
+as its parent's: a message it sends carries the parent's name, and the answer goes to the parent.
+
 Only the agent that herdr itself runs in the pane counts. If you open a terminal window from a pane and start an agent
 there, it gets no name and cannot send as the first one.
 
@@ -69,7 +82,8 @@ Other users of your machine cannot read your messages: the folder is open to you
 ## Claude Code
 
 - It needs version 2.1.336 or later.
-- `claude -p` and subagents get no name and no inbox.
+- `claude -p` gets no name and no inbox.
+- `omw install --claude --check` tells you whether the installed part still matches your checkout, and how to repair it.
 - ohmywired runs as one small Bun process beside each session, and ends with it.
 
 ## Pi
@@ -93,7 +107,47 @@ Codex gives an extension no access to its input box or its running turn, so ohmy
 
 How it works: `omw codex` starts Codex's app server for the pane, opens Codex's terminal on it, and runs the inbox beside
 it as a second client. While a message waits, it reads the pane's screen to see whether you are typing. After Esc,
-messages wait until your next prompt. Plain `codex` runs a smaller inbox from hooks (`src/lib/hooks.ts`).
+messages wait until your next prompt. A `--no-wake` message can make it write one more line before its turn ends. Plain
+`codex` runs a smaller inbox from hooks (`src/lib/hooks.ts`).
+
+## Reading it from a script
+
+Use these commands rather than the files. What is documented here stays; new fields may be added.
+
+**`omw agents --json`** prints `{ "you", "agents" }`. `you` is the ID of the agent that runs it, or `null` in a shell. It lists
+the same agents as `omw agents`: those running or with messages waiting, `--all` for every one, `--group <name>` for
+one group. Without `--group`, an agent that runs it sees only those it shares a group with.
+
+| Field of an agent | What it is |
+|---|---|
+| `id`, `handle` | Its ID, which never changes, and its name, which can |
+| `role`, `groups` | Its role or `null`, and its groups (`["personal"]` when it joined none) |
+| `harness`, `folder` | `omp`, `pi`, `claude` or `codex`, and where it was started |
+| `pane`, `session` | The herdr pane and session it runs in, or last ran in |
+| `conversation` | Its conversation's file, or `null` before it has one |
+| `running`, `state` | `true` with `idle` or `working`; `false` with `null` |
+| `waiting` | How many messages wait for it |
+| `lastSaid` | `{ "text", "recap" }`: its last reply in full, and omp's recap since your last prompt. Each can be `null` |
+
+**`omw inbox --json`** prints `{ "messages" }`, oldest first: those of the last 24 hours and all that still wait. It takes
+`--hours`, `--group <name>` and an agent's name, as `omw inbox` does.
+
+| Field of a message | What it is |
+|---|---|
+| `id`, `at`, `text` | Its ID, when it was sent, and its text in full |
+| `kind`, `from`, `fromId` | `agent`, `automation` or `unverified`, the sender's name, and its ID if it is an agent |
+| `to`, `toId` | The name and ID of the agent it is for |
+| `group` | The group it went through, or `null` from a shell or an automation |
+| `notice` | `true` when it was sent with `--no-wake` |
+| `state` | `waiting` or `delivered` |
+| `delivered` | `{ "at", "how" }`, where `how` is `woke`, `aside` (while it worked) or `plugin`. `null` while it waits |
+
+Two commands check a setup. Both exit with 1 when something is wrong, and change nothing:
+
+- **`omw groups`** loads the [plugins](plugins.md) of the folder you run it in. If one does not load, it names the file and
+  the error.
+- **`omw install --claude --check`** checks that the part installed in Claude Code can start and matches the checkout. If
+  not, its last line starts with `fix:` and gives the command to run.
 
 ## Files
 

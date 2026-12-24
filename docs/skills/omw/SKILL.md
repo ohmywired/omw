@@ -27,6 +27,7 @@ message any agent you share a group with. Your handle and groups are in your sys
 |---|---|
 | `omw agents` | Agents you share a group with: groups, folder, `working`, `idle` or `not running`, pending messages, last reply. `--group <name>` for another group, `--all` to include stopped agents, `--full` for whole texts. |
 | `omw msg <handle> "<text>"` | Message an agent. If idle, it wakes; if working, it reads the message at its next step. Long text: `omw msg <handle> < file.md`. |
+| `omw msg --group <name> --no-wake "<text>"` | Tell everyone in a group something that needs no answer. Wakes nobody: each reads it at its next step or in its next turn. |
 | `omw groups` | Every group: running and total agents, rules (closed, policy, context). |
 | `omw join <group>`, `omw leave <group>` | Change your groups. A group is made on first join; in none, you are in `personal`. |
 | `omw rename <name>`, `omw role <role>` | Only when the owner asks: change your name or role (`none` clears it). Your old name still reaches you. |

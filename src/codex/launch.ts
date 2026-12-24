@@ -146,15 +146,19 @@ export function besideCodex(around: CodexSurroundings): Beside {
   const lastTurn = async (): Promise<Turn | undefined> => (await client.call('thread/turns/list', { threadId: thread!.id, limit: 1 })).data[0];
   const failed = (error: Error) => tell(error.message);
 
+  /** Adds a message to the conversation, which starts no turn. */
+  async function addItem(role: 'developer' | 'user', text: string) {
+    await client.call('thread/inject_items', { threadId: thread!.id, items: [{ type: 'message', role, content: [{ type: 'input_text', text }] }] });
+  }
+
   async function inject() {
-    if (!thread || !instructions) return;
-    const content = [{ type: 'input_text', text: instructions }];
-    await client.call('thread/inject_items', { threadId: thread.id, items: [{ type: 'message', role: 'developer', content }] });
+    if (thread && instructions) await addItem('developer', instructions);
   }
 
   const remote: Remote = {
-    async submit(text, aside) {
-      const turn = aside ? await lastTurn() : undefined;
+    async submit(text, how) {
+      if (how === 'notice') return addItem('user', text);
+      const turn = how === 'aside' ? await lastTurn() : undefined;
       if (turn?.status === 'inProgress') await client.call('turn/steer', { ...input(text), expectedTurnId: turn.id });
       else await client.call('turn/start', input(text));
     },

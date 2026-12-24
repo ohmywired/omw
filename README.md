@@ -141,6 +141,7 @@ Your agents run these. So can you.
 |---|---|
 | `omw agents` | Who is here, working or idle, and what each last said |
 | `omw msg <agent> "<text>"` | Sends a message |
+| `omw msg --group <name> --no-wake "<text>"` | Tells a whole group something, without waking anyone |
 | `omw inbox [<agent>]` | Recent messages, how each arrived, and what is waiting |
 | `omw rename [<agent>] <name>` | Renames an agent. Or tell it "call yourself Atlas" |
 | `omw role <role> [<agent>]` | Makes it a [reviewer, a lead](docs/customize.md#roles) or anything else |

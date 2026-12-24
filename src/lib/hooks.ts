@@ -107,9 +107,9 @@ async function instructionsFor(entry: AgentEntry, mark: string, around: HookSurr
   return lines.join('\n');
 }
 
-/** Takes the messages waiting for an agent, as one text; null when there are none. */
-function take(agent: string, mark: string, root: string, how: 'aside' | 'woke'): { messages: Message[]; text: string } | null {
-  const messages = queued(agent, root).filter((message) => markDelivered(agent, message.id, root, how));
+/** Takes the messages waiting for an agent, or those `wanted`, as one text; null when there are none. */
+function take(agent: string, mark: string, root: string, how: 'aside' | 'woke', wanted = (_: Message) => true): { messages: Message[]; text: string } | null {
+  const messages = queued(agent, root).filter((message) => wanted(message) && markDelivered(agent, message.id, root, how));
   return messages.length ? { messages, text: messages.map((message) => envelope(message, mark)).join('\n\n') } : null;
 }
 
@@ -168,6 +168,9 @@ export async function runHook(input: HookInput, around: HookSurroundings): Promi
     const stopped = event === 'Interrupt';
     if (stopped !== (session.stopped ?? false)) writeJsonAtomic(sessionPath(agent, root), { ...session, stopped });
     present(stopped ? 'idle' : 'working');
+    // A turn that calls no tool has no other step for a notice, which must not make it go on as it ends.
+    const notices = stopped ? null : take(agent, session.mark, root, 'aside', (message) => message.notice === true);
+    if (notices) context.push(notices.text);
   }
   if (event === 'PostToolUse') {
     const taken = take(agent, session.mark, root, 'aside');
@@ -176,7 +179,7 @@ export async function runHook(input: HookInput, around: HookSurroundings): Promi
   if (event === 'Stop') {
     // Idle before the queue is read, as a sender queues before it looks: one of the two always sees the other.
     present('idle');
-    const taken = take(agent, session.mark, root, 'aside');
+    const taken = take(agent, session.mark, root, 'aside', (message) => !message.notice);
     if (!taken) return null;
     present('working');
     // It goes on only when blocked.
@@ -216,7 +219,7 @@ export async function wakeIdle(entry: AgentEntry, root = inboxRoot(), send = cod
   if (!session || session.stopped || !entry.conversation) return;
   // <CODEX_HOME>/sessions/<year>/<month>/<day>/<file>
   const home = dirname(dirname(dirname(dirname(dirname(entry.conversation)))));
-  if (await look(presence)) return;
+  if (!queued(entry.id, root).some((message) => !message.notice) || (await look(presence))) return;
   const taken = take(entry.id, session.mark, root, 'woke');
   if (!taken) return;
   try {

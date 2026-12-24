@@ -25,8 +25,8 @@ async function start(more: Partial<Remote> = {}, plugin?: Plugin) {
   const shown = { status: '' as string | undefined, line: '' as string | undefined, notes: [] as string[], instructions: '' };
   const state = { refuse: false };
   const remote: Remote = {
-    async submit(text, aside) {
-      asked.push(`${aside ? 'aside' : 'wake'}: ${text.split('\n')[1]}`);
+    async submit(text, how) {
+      asked.push(`${how}: ${text.split('\n')[1]}`);
       if (state.refuse) throw new Error('stopped');
     },
     abort: async () => void asked.push('abort'),
@@ -94,6 +94,22 @@ test('where the input box is read on demand, nothing goes in before it was seen 
   text = '';
   await until(() => asked.length > 0);
   expect(asked).toEqual(['wake: hello']);
+});
+
+test('a notice wakes nobody, and one still on its way as the turn ends is not given twice', async () => {
+  const pending = Promise.withResolvers<void>();
+  const { asked } = await start({ submit: async (text, how) => (asked.push(`${how}: ${text.split('\n')[1]}`), pending.promise) });
+  queueMessage(me().id, GEORGE, 'the stack moved', spool(), undefined, undefined, true);
+  await looks();
+  expect(asked).toEqual([]);
+  await bridge.turnStarted();
+  await until(() => asked.length > 0);
+  await bridge.turnEnded(false);
+  await bridge.turnStarted();
+  pending.resolve();
+  await looks();
+  expect(asked).toEqual(['notice: the stack moved']);
+  expect(queued(me().id, spool())).toEqual([]);
 });
 
 test('after Esc a message waits until the person sends something, however long; one refused goes back in the queue', async () => {

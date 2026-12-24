@@ -70,6 +70,22 @@ test('a working Codex takes messages in after a tool call, or goes on with them 
   expect(presenceOf(me().id, around.root)).toBeNull();
 });
 
+test('a notice goes in a Codex as a turn starts or after a tool call, and neither wakes it nor keeps it going', async () => {
+  await run('SessionStart');
+  const notice = (text: string) => queueMessage(me().id, { kind: 'agent', from: 'AgentGeorge', fromId: 'omw_george', fromGroup: null }, text, around.root, undefined, undefined, true);
+  notice('one');
+  const sent: string[] = [];
+  await wakeIdle(me(), around.root, async (_, text) => void sent.push(text));
+  expect(sent).toEqual([]);
+  expect((await run('UserPromptSubmit'))!.hookSpecificOutput!.additionalContext).toContain('\none\n');
+  notice('two');
+  expect(await run('Stop')).toBeNull();
+  expect(queued(me().id, around.root)).toHaveLength(1);
+  await run('UserPromptSubmit');
+  notice('three');
+  expect((await run('PostToolUse'))!.hookSpecificOutput!.additionalContext).toContain('\nthree\n');
+});
+
 test('an idle Codex is woken by the sender with all that waits; not while it works, nor after Esc; a failure keeps them', async () => {
   await run('SessionStart');
   const sent: string[][] = [];
@@ -188,7 +204,7 @@ test('beside a Codex: a prompt of the person, an Esc, a message to a working and
   turn = { id: 'u1', status: 'inProgress', items: [{ type: 'userMessage', clientId: 'x', content: [{ type: 'text', text: 'go' }] }] };
   status('active');
   await beside.settled();
-  await options.remote.submit('while it works', true);
+  await options.remote.submit('while it works', 'aside');
   expect(calls.at(-1)).toEqual(['turn/steer', expect.objectContaining({ expectedTurnId: 'u1' })]);
   await options.remote.abort();
   expect(calls.at(-1)).toEqual(['turn/interrupt', { threadId: 't1', turnId: 'u1' }]);
@@ -197,7 +213,9 @@ test('beside a Codex: a prompt of the person, an Esc, a message to a working and
   await beside.settled();
   expect(heard).toEqual([['typed', 'go'], ['started'], ['ended', true]]);
 
-  await options.remote.submit('wake up', false);
+  await options.remote.submit('a notice', 'notice');
+  expect(calls.pop()).toEqual(['thread/inject_items', { threadId: 't1', items: [{ type: 'message', role: 'user', content: [{ type: 'input_text', text: 'a notice' }] }] }]);
+  await options.remote.submit('wake up', 'wake');
   const [method, params] = calls.at(-1)!;
   expect(method).toBe('turn/start');
   // Its own message is not taken for the person's.

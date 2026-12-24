@@ -14,7 +14,8 @@
  * Messages that `msg` queues in this agent's spool always find their way in. An idle agent gets the next as a user
  * message that wakes it, when its input box is empty, one at a time: after each, the next waits for that turn to start.
  * A working agent gets them all as asides: omp adds them at its next step, between tool calls, and ends a `wait`,
- * without stopping the work or touching the input box. The owner's input holds messages back from an idle agent only
+ * without stopping the work or touching the input box. A notice (`msg --no-wake`) makes no request of its own: it goes in
+ * with a turn's first one, or while tools run, after which one follows anyway. The owner's input holds messages back from an idle agent only
  * while he is at it: untouched for INPUT_STALE_MS, it no longer does, and stays as it is. While the input is in the way,
  * a line above the editor says what waits. It also mirrors the input box to the spool (draft.json) and takes changes
  * from it (draft-in.json), only when nobody typed since the version the change was based on, and says so above the
@@ -121,6 +122,9 @@ export function systemPromptLines(mark: string, handle: string, membership: Memb
   ];
 }
 
+/** Whether a message starts a turn on an idle agent. */
+const wakes = (message: Message) => !message.notice;
+
 /** The line above the editor while its text is what `draft` put there, unedited. */
 export const OUTSIDE_LINE = `Your input was changed from outside (${NAME} draft): read it before you send it.`;
 
@@ -218,9 +222,10 @@ export interface InboxPi {
   on(event: string, handler: (event: unknown, ctx: InboxContext) => unknown): void;
   /**
    * `deliverAs: 'aside'`: added at the agent's next step without stopping it (a `wait` ends); idle, it starts a turn.
-   * Where the harness may refuse it later (bridge.ts), a promise, which then rejects.
+   * `notice`, for ours: it must start none; omp, which has no such option, is asked for it only while tools run. Where
+   * the harness may refuse it later (bridge.ts), a promise, which then rejects.
    */
-  sendUserMessage(text: string, options?: { deliverAs?: 'aside' }): void | Promise<void>;
+  sendUserMessage(text: string, options?: { deliverAs?: 'aside'; notice?: true }): void | Promise<void>;
 }
 
 export interface InboxOptions {
@@ -241,6 +246,11 @@ export interface InboxOptions {
   seen?: () => boolean;
   /** Its membership was read again: its instructions may differ. */
   changed?: () => void;
+  /**
+   * omp and Pi: a turn's first request takes what `before_agent_start` returns as its `message`, and `tool_execution_start`
+   * says that another will follow: notices go in there. Elsewhere the harness's side sees that one makes no request.
+   */
+  opening?: boolean;
   /** The herdr pane it runs in and that session's socket, for its presence; HERDR_PANE_ID and HERDR_SOCKET_PATH. */
   pane?: string | null;
   socket?: string | null;
@@ -302,6 +312,10 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
   let stoppedAt = 0;
   /** Asides given and not taken in yet. */
   let unseen: Message[] = [];
+  /** The notices given for a turn's first request, as one text: taken from the queue once the conversation has it. */
+  let opened: { messages: Message[]; text: string } | null = null;
+  /** Tools run in this step: another request follows. */
+  let inTools = false;
   /** The running turn refused an aside (it is being stopped): it gets no more. */
   let refused = false;
   /** Asides whose turn ended before a step took them in, and when it ended; a turn starting clears them. */
@@ -517,9 +531,11 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
       return;
     }
     waiting = waiting.filter((other) => other.id !== message.id);
+    let sent: void | Promise<void> = undefined;
     try {
       if (aside) {
-        pi.sendUserMessage(envelope(message, mark), { deliverAs: 'aside' })?.catch(() => {
+        sent = pi.sendUserMessage(envelope(message, mark), { deliverAs: 'aside', ...(message.notice ? { notice: true } : {}) });
+        sent?.catch(() => {
           refused = true;
           putBack(message);
         });
@@ -531,9 +547,23 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
     }
     declined.delete(message.id);
     if (!aside) return;
-    unseen.push(message);
+    // A notice never wakes the agent again: followed only where the harness may drop it without saying so (Pi).
+    if (!message.notice || (options.takenIn && !sent)) unseen.push(message);
+    wentIn([message]);
+  }
+
+  /** The status line says for a moment whose messages these are. */
+  function wentIn(messages: Message[]) {
     const now = Date.now();
-    justIn = { from: justIn && justIn.until > now ? [...justIn.from, message.from] : [message.from], until: now + JUST_IN_MS };
+    const from = messages.map((message) => message.from);
+    justIn = { from: justIn && justIn.until > now ? [...justIn.from, ...from] : from, until: now + JUST_IN_MS };
+  }
+
+  /** The waiting notices, for the first request of the turn starting; asked again for the same turn, the same. */
+  function openWith(): string | undefined {
+    const messages = options.opening && !holding() ? waiting.filter((message) => message.notice) : [];
+    opened = messages.length ? { messages, text: messages.map((message) => envelope(message, mark)).join('\n\n') } : null;
+    return opened?.text;
   }
 
   /** Applies the rule once. `reload` reads the spool again (a watch fired, or the slow poll). */
@@ -555,13 +585,17 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
         stranded = null;
       }
       if (waiting.length) {
-        if (letsIn(idle, free, stopped)) deliver(waiting[0]!);
+        if (letsIn(idle, free, stopped)) {
+          const next = waiting.find(wakes);
+          if (next) deliver(next);
+        }
         // Working: every message goes in at its next step.
-        else if (!idle && !refused) for (const message of waiting.slice()) deliver(message, true);
+        else if (!idle && !refused) for (const message of waiting.slice()) if (!message.notice || !options.opening || inTools) deliver(message, true);
       }
     }
     const outside = outsideText !== null && text === outsideText && text.trim() !== '' ? OUTSIDE_LINE : undefined;
-    const held = !free && waiting.length ? waitingLine(waiting) : undefined;
+    const wakers = free ? [] : waiting.filter(wakes);
+    const held = wakers.length ? waitingLine(wakers) : undefined;
     show(outside && held ? `${outside}\n${held}` : (outside ?? held), mail(idle, stopped));
   }
 
@@ -690,6 +724,23 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
       unseen = [];
     });
   }
+  if (options.opening) {
+    pi.on('message_start', (event) => {
+      const { message } = event as { message?: { role?: string; content?: unknown } };
+      if (!opened || message?.role !== 'custom' || message.content !== opened.text) return;
+      const { messages } = opened;
+      opened = null;
+      for (const each of messages) markDelivered(me!.id, each.id, root, 'aside');
+      wentIn(messages);
+      reloadQueue();
+    });
+    pi.on('tool_execution_start', () => {
+      inTools = true;
+    });
+    pi.on('turn_start', () => {
+      inTools = false;
+    });
+  }
   pi.on('agent_start', (_event, context) => {
     ctx = context;
     // A new turn reads the whole conversation, stranded asides included.
@@ -707,8 +758,14 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
   // The next message waits for the turn to end; the editor poll lets it in once omp reports idle.
   pi.on('agent_end', (_event, context) => {
     ctx = context;
-    if (unseen.length) stranded = { messages: unseen, since: Date.now() };
+    // A notice never wakes it: where the harness dropped it (takenIn), it waits for the next turn.
+    if (takenIn) for (const message of unseen) if (message.notice) requeue(me!.id, message.id, root);
+    const wakers = unseen.filter(wakes);
+    if (wakers.length) stranded = { messages: wakers, since: Date.now() };
+    if (wakers.length !== unseen.length) reloadQueue();
     unseen = [];
+    opened = null;
+    inTools = false;
     hold = 'none';
     wokenBy = [];
     justIn = null;
@@ -736,11 +793,13 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
       ctx?.ui.notify(`inbox: ${(error as Error).message}`, 'error');
     }
     const view = membership ?? { entry: me, groups: memberOf(me), fenced: undefined, lines: [], status: me.handle };
-    return { systemPrompt: [...(event as { systemPrompt: string[] }).systemPrompt, ...systemPromptLines(mark, me.handle, view)] };
+    const systemPrompt = [...(event as { systemPrompt: string[] }).systemPrompt, ...systemPromptLines(mark, me.handle, view)];
+    const content = openWith();
+    return content === undefined ? { systemPrompt } : { systemPrompt, message: { customType: NAME, content, display: true, attribution: 'agent' } };
   });
 
   /** Whether anything waits to go in: a message, or a plugin's. */
-  const wants = () => waiting.length > 0 || stranded !== null || holding();
+  const wants = () => waiting.some(wakes) || stranded !== null || holding();
 
   return { started, tick, stop, mark, wants };
 }
@@ -856,6 +915,7 @@ export default function extension(pi: InboxPi): void {
     },
     membership: membershipReader(around.registry, plugins),
     plugins,
+    opening: true,
     record: (id, conversation) => setConversation(id, conversation),
   });
 }

@@ -35,11 +35,14 @@ async function start() {
     on: (event, handler) => void handlers.set(event, [...(handlers.get(event) ?? []), handler]),
     sendMessage: ({ content }, options) => void sent.push({ text: content, options }),
   };
+  /** What the last handler of an event answers. */
   const emit = async (event: string, value: unknown = {}) => {
-    for (const handler of handlers.get(event) ?? []) await handler(value, ctx);
+    let answer: unknown;
+    for (const handler of handlers.get(event) ?? []) answer = await handler(value, ctx);
+    return answer;
   };
   const omp = asOmp(pi);
-  const inbox = createInbox(omp, { identify: async () => ADA, membership: () => MEMBERSHIP, root, timers: false, pane: 'w1:p1', socket: null, takenIn });
+  const inbox = createInbox(omp, { identify: async () => ADA, membership: () => MEMBERSHIP, root, timers: false, pane: 'w1:p1', socket: null, opening: true, takenIn });
   await emit('session_start');
   await inbox.started;
   return { inbox, omp, sent, state, emit };
@@ -82,6 +85,31 @@ test('of two messages queued in a run, the one Pi took in stays read, and the on
   }
   expect(sent).toHaveLength(3);
   expect(sent[2]!.text).toBe(sent[1]!.text);
+});
+
+test('a notice starts no turn on a Pi: it goes with the first request of the next one, or while tools run; dropped by Esc, it waits', async () => {
+  const { inbox, sent, state, emit } = await start();
+  const notice = (text: string) => queueMessage(ME, GEORGE, text, root, undefined, undefined, true);
+  notice('the stack moved');
+  inbox.tick(true);
+  expect(sent).toEqual([]);
+  const answer = (await emit('before_agent_start', { systemPromptOptions: { sections: {} } })) as { message: { customType: string; content: string } };
+  expect(answer.message.customType).toBe(NAME);
+  expect(answer.message.content).toContain('\nthe stack moved\n');
+  await emit('message_start', { message: { role: 'custom', ...answer.message } });
+  expect(queued(ME, root)).toEqual([]);
+  state.idle = false;
+  await emit('agent_start');
+  await emit('turn_start');
+  notice('and back');
+  await emit('tool_execution_start');
+  inbox.tick(true);
+  expect(sent.map(({ options }) => options)).toEqual([{ triggerTurn: false, deliverAs: 'steer' }]);
+  // Pi never took it in.
+  state.idle = true;
+  await emit('agent_settled');
+  expect(queued(ME, root)).toHaveLength(1);
+  expect(sent).toHaveLength(1);
 });
 
 test('a Pi between agent_end and agent_settled is still working: its run may go on', async () => {

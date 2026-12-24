@@ -3,11 +3,11 @@ import { age, flat, parseOptions, tableLines, type Command } from '../lib/comman
 import { memberOf, usesGroups } from '../lib/groups.ts';
 import { NAME } from '../lib/name.ts';
 import { findEntry, readRegistry, type AgentEntry } from '../lib/registry.ts';
-import { delivered, inboxRoot, presenceOf, queued, readDraft, spooledAgents, type DeliveryHow, type Message } from '../lib/spool.ts';
+import { delivered, inboxRoot, presenceOf, queued, readDraft, spooledAgents, type DeliveryHow, type Kind, type Message } from '../lib/spool.ts';
 
 /** The messages between agents: what went in and how, what waits and why. */
 
-const USAGE = '[<agent>] [--hours <n>] [--full] [--group <name>]';
+const USAGE = '[<agent>] [--hours <n>] [--full] [--group <name>] [--json]';
 
 /** A message waiting longer than this is a problem. */
 const LATE_MS = 10 * 60_000;
@@ -28,6 +28,34 @@ export function collect(since: number, keep: (message: Message) => boolean, root
   return log.sort((a, b) => a.message.at.localeCompare(b.message.at));
 }
 
+/** A message in `inbox --json`: a contract (docs/how-it-works.md), which only grows. */
+export interface MessageJson {
+  id: string;
+  kind: Kind;
+  /** The sender's name now, when it is an agent. */
+  from: string;
+  fromId: string | null;
+  to: string;
+  toId: string;
+  /** The group it went through; null from a shell or an automation. */
+  group: string | null;
+  /** It wakes nobody (`msg --no-wake`). */
+  notice: boolean;
+  at: string;
+  state: 'waiting' | 'delivered';
+  /** Null while it waits, and when its agent ended as it took it. */
+  delivered: Message['delivered'] | null;
+  text: string;
+}
+
+function asJson({ message, waiting }: Logged, handles: Map<string, string>): MessageJson {
+  const { id, kind, fromId, to, fromGroup, at, text } = message;
+  return {
+    id, kind, from: (fromId && handles.get(fromId)) || message.from, fromId, to: handles.get(to) ?? to, toId: to, group: fromGroup,
+    notice: message.notice ?? false, at, state: waiting ? 'waiting' : 'delivered', delivered: (!waiting && message.delivered) || null, text,
+  };
+}
+
 function senderName(message: Message): string {
   if (message.kind === 'unverified') return `${message.from} (unverified)`;
   return message.kind === 'automation' ? `${message.from} (automation)` : message.from;
@@ -38,16 +66,14 @@ const HOW: Record<DeliveryHow, string> = { woke: 'woke it', aside: 'mid-turn', p
 /** How a message went in, or how long it has waited. */
 export function deliveryCell(logged: Logged, now: Date): string {
   const sent = Date.parse(logged.message.at);
-  if (logged.waiting) return `WAITING ${age(now.getTime() - sent)}`;
+  if (logged.waiting) return `${logged.message.notice ? 'for its next turn' : 'WAITING'} ${age(now.getTime() - sent)}`;
   const went = logged.message.delivered;
   if (!went) return 'delivered';
   return `${HOW[went.how]}, +${age(Date.parse(went.at) - sent)}`;
 }
 
 /** The log's lines: when, from, to, how it went in, and the text (in full with `full`). */
-export function logLines(log: Logged[], entries: AgentEntry[], now: Date, full: boolean): string[] {
-  const handles = new Map<string, string>();
-  for (const entry of entries) handles.set(entry.id, entry.handle);
+export function logLines(log: Logged[], handles: Map<string, string>, now: Date, full: boolean): string[] {
   const rows = log.map((logged) => [
     logged.message.at.slice(5, 16).replace('T', ' '),
     senderName(logged.message),
@@ -64,7 +90,9 @@ export function logLines(log: Logged[], entries: AgentEntry[], now: Date, full: 
 /** Why each message late in its queue still waits, with what to do. */
 export function problems(log: Logged[], entries: AgentEntry[], now: Date, root = inboxRoot()): string[] {
   const found: string[] = [];
-  for (const { message } of log.filter((logged) => logged.waiting)) {
+  for (const { message, waiting } of log) {
+    // A notice waits for a turn that something else starts.
+    if (!waiting || message.notice) continue;
     const waited = now.getTime() - Date.parse(message.at);
     if (waited < LATE_MS) continue;
     const entry = findEntry(entries, message.to);
@@ -84,7 +112,7 @@ export const inbox: Command = {
   summary: 'Shows recent messages in your groups (from a shell, all groups): how each was delivered, what is waiting and why',
   usage: USAGE,
   async run(args) {
-    const parsed = parseOptions(args, ['hours', 'group'], ['full']);
+    const parsed = parseOptions(args, ['hours', 'group'], ['full', 'json']);
     if (typeof parsed === 'string' || parsed.rest.length > 1) {
       console.error(`${typeof parsed === 'string' ? `${parsed}. ` : ''}Usage: ${NAME} inbox ${USAGE}`);
       return 1;
@@ -114,9 +142,14 @@ export const inbox: Command = {
         : () => true;
     const now = new Date();
     const log = collect(now.getTime() - hours * 3600_000, keep);
+    const handles = new Map(entries.map((entry) => [entry.id, entry.handle]));
+    if (parsed.flags.has('json')) {
+      console.log(JSON.stringify({ messages: log.map((logged) => asJson(logged, handles)) }));
+      return 0;
+    }
     const whose = agent ? `to or from ${agent.handle}` : !shown ? 'of every group' : me && parsed.options.group === undefined && !usesGroups(shown) ? 'between your agents' : `of ${shown.join(', ')}`;
     console.log(`Messages ${whose}, last ${hours} h, and all still waiting (oldest first; --hours <n>, --full for whole texts)`);
-    console.log(log.length ? logLines(log, entries, now, parsed.flags.has('full')).join('\n') : '  none');
+    console.log(log.length ? logLines(log, handles, now, parsed.flags.has('full')).join('\n') : '  none');
     const found = problems(log, entries, now);
     console.log('');
     console.log(found.length ? 'Problems' : 'Problems: none');

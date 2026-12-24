@@ -250,6 +250,58 @@ test("the log shows an agent its groups' messages; it cannot read the input of a
   expect(peek.stderr).toContain('Not shown: you share no group with AgentCarl (it is in business');
 });
 
+test('a notice for a group is queued for each other member its rules let the sender reach, and for nobody else', async () => {
+  await run(['join', 'gta6', 'AgentCarl']);
+  rmSync(join(root, 'state', 'inbox', 'agt_carl'), { recursive: true });
+  const sent = await run(['msg', '--group', 'gta6', '--no-wake', 'the', 'stack', 'moved'], { pane: 'w1:p1' });
+  expect(sent).toMatchObject({ code: 0, stderr: '' });
+  expect(sent.stdout).toBe('Queued for 2 in gta6, agent from AgentAda: AgentBob, AgentCarl. Read at their next step; wakes nobody.\n');
+  for (const id of ['agt_bob', 'agt_carl']) expect(inbox(id)).toEqual([expect.objectContaining({ kind: 'agent', from: 'AgentAda', fromGroup: 'gta6', text: 'the stack moved', notice: true })]);
+  expect(inbox('agt_ada')).toEqual([]);
+  expect((await run(['msg', '--group', 'gta6', 'hi'])).stderr).toContain('needs --no-wake');
+  expect((await run(['msg', '--group', 'business', '--no-wake', 'hi'], { pane: 'w1:p1' })).stderr).toBe('Not sent: you are not in business (you are in gta6).\n');
+  expect(await run(['msg', '--group', 'nobody', '--no-wake', 'hi'])).toMatchObject({ code: 1, stderr: 'Not sent: no agent is in nobody.\n' });
+  // One agent, the same way; it is no message late in its queue.
+  expect((await run(['msg', 'AgentBob', '--no-wake', 'psst'], { pane: 'w1:p1' })).stdout).toEndWith('Delivered at its next step; does not wake it.\n');
+  expect((await run(['inbox', 'AgentBob'])).stdout).toMatch(/for its next turn 0s\s+psst/);
+});
+
+test("a group's rules hold for a notice: a policy's routes, member by member, and shells refused", async () => {
+  writeFileSync(join(root, 'biz', PLUGIN_DIR, 'biz.ts'), `export default { groups: { studio: { closed: true, policy: { unverified: 'refuse', routes: { captain: ['worker'], automation: ['captain', 'worker'] } } } } };`);
+  for (const [agent, role] of [['AgentAda', 'captain'], ['AgentBob', 'worker'], ['AgentCarl', 'captain']]) await run(['role', role!, agent!]);
+  for (const agent of ['agt_ada', 'agt_bob', 'agt_carl']) await run(['join', 'studio', agent]);
+  const sent = await run(['msg', '--group', 'studio', '--no-wake', 'hi'], { pane: 'w1:p1' });
+  expect(sent.code).toBe(0);
+  expect(sent.stdout).toStartWith('Queued for 1 in studio, agent from CaptainAda: WorkerBob.');
+  expect(sent.stderr).toStartWith('Not sent to CaptainCarl: in studio, a captain may message only worker');
+  // Bob and Ada share gta6 too, which has no policy: the group named is the one that counts.
+  expect((await run(['msg', '--group', 'studio', '--no-wake', 'hi'], { pane: 'w1:p2' })).code).toBe(1);
+  expect(await run(['msg', '--group', 'studio', '--no-wake', 'hi'])).toMatchObject({ code: 1, stdout: '', stderr: expect.stringContaining('accepts messages only from its agents') });
+  expect((await run(['msg', '--group', 'studio', '--no-wake', '--automation', 'nightly', 'hi'])).stdout).toStartWith('Queued for 3 in studio, automation from nightly');
+}, 20_000);
+
+test("a plugin that does not load fails omw groups in its folder, naming the file and the error, for an agent of another folder too", async () => {
+  const file = join(root, 'atlas', PLUGIN_DIR, 'team.ts');
+  mkdirSync(join(root, 'atlas', PLUGIN_DIR), { recursive: true });
+  for (const [text, why] of [['export default {', 'team.ts'], ["throw new Error('no config');", 'no config'], ['export const a = 1;', 'not a plugin']] as const) {
+    writeFileSync(file, text);
+    for (const pane of [undefined, 'w1:p1']) {
+      const checked = await run(['groups'], { cwd: join(root, 'atlas'), ...(pane ? { pane } : {}) });
+      expect(checked.code).toBe(1);
+      expect(checked.stderr).toContain(file);
+      expect(checked.stderr).toContain(why);
+    }
+  }
+});
+
+test('install --claude --check changes nothing, and exits 1 with what repairs it', async () => {
+  const checked = await run(['install', '--claude', '--check']);
+  expect(checked).toMatchObject({ code: 1, stdout: expect.stringMatching(/\nfix: omw install --claude\n$/) });
+  expect(existsSync(join(root, '.claude'))).toBe(false);
+  expect((await run(['install', '--check'])).stderr).toContain('--check goes with --claude alone');
+  expect((await run(['install', '--claude', '--check', '--force'])).code).toBe(1);
+});
+
 test('install makes the command, the extension and the skill available, again changing nothing, never over a stranger', async () => {
   const omp = join(root, 'omp');
   const env = { [envVar('BIN_DIR')]: join(root, 'bin'), PI_CODING_AGENT_DIR: omp, PATH: `${join(root, 'bin')}:${process.env.PATH}` };

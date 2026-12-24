@@ -21,10 +21,13 @@ import { inboxRoot } from './spool.ts';
  * the same events and context as omp does.
  */
 
+/** `wake`: starts a turn on an idle agent; `aside`: goes in the running turn at its next step; `notice`: goes with its next request, and starts no turn. */
+export type Submit = 'wake' | 'aside' | 'notice';
+
 /** What the harness's side does when asked. Each rejects when the harness refuses. */
 export interface Remote {
-  /** Starts a turn with `text` on an idle agent; `aside`: adds it to the running turn at its next step. Resolves once it is in. */
-  submit(text: string, aside: boolean): Promise<void>;
+  /** Gives the agent `text`; resolves once it is in. */
+  submit(text: string, how: Submit): Promise<void>;
   /** Stops the turn in progress. */
   abort(): Promise<void>;
   /** Compacts the conversation; resolves once it stands, after Bridge.compacted. */
@@ -141,7 +144,7 @@ export function createBridge(options: BridgeOptions): Bridge {
     },
     async sendUserMessage(text, how) {
       const aside = how?.deliverAs === 'aside';
-      await remote.submit(text, aside);
+      await remote.submit(text, how?.notice ? 'notice' : aside ? 'aside' : 'wake');
       const taken: TakenIn = { text };
       if (aside) await emit('message_start', taken);
     },

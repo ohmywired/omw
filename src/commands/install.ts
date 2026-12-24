@@ -7,7 +7,7 @@ import { writeJsonAtomic } from '../lib/spool.ts';
 import { binDir, CLAUDE_MOD, claudeDir, codexDir, ENTRY, EXTENSION, ompAgentDir, PI_EXTENSION, piAgentDir, SKILLS, stateDir, tilde } from '../lib/paths.ts';
 import { removeTheme, themeFile } from './theme.ts';
 
-const USAGE = '[--codex] [--claude] [--no-extension] [--force]';
+const USAGE = '[--codex] [--claude [--check]] [--no-extension] [--force]';
 
 /** The words that mark a file as ours, so a later install replaces it and nothing else. */
 const MARK = `written by ${NAME} install`;
@@ -137,19 +137,41 @@ export function claudeProblem(version: string): string | null {
   return null;
 }
 
-/** The mod's files as Claude Code reads them: this checkout's, marked as ours, starting the inbox of this checkout. */
-export function modFiles(folder: string): [string, string][] {
+/** The mod's files as Claude Code reads them: this checkout's, marked as ours, starting the inbox of this checkout with `bun`. */
+export function modFiles(folder: string, bun = process.execPath): [string, string][] {
   const read = (...path: string[]) => readFileSync(join(CLAUDE_MOD, ...path), 'utf8');
   const marked = (text: string) => {
     const manifest = JSON.parse(text) as { description: string };
     return `${JSON.stringify({ ...manifest, description: `${manifest.description}, ${MARK}` }, null, 2)}\n`;
   };
-  const command = JSON.stringify([process.execPath, ENTRY, 'bridge', 'claude']);
+  const command = JSON.stringify([bun, ENTRY, 'bridge', 'claude']);
   return [
     [join(folder, '.claude-plugin', 'plugin.json'), marked(read('.claude-plugin', 'plugin.json'))],
     [join(folder, 'hooks', 'hooks.json'), marked(read('hooks', 'hooks.json'))],
     [join(folder, 'hooks', 'register.js'), `// ${MARK}: edit it in ${CLAUDE_MOD}.\n${read('hooks', 'register.js').replace("['__COMMAND__']", command)}`],
   ];
+}
+
+/**
+ * Whether the mod in `folder` can start its inbox and is this checkout's: a line for each check, and what repairs it,
+ * null when nothing needs it. A Bun installed anew may have left the path the mod starts it by.
+ */
+export function checkMod(folder: string): { lines: string[]; fix: string | null } {
+  const lines: string[] = [];
+  let right = true;
+  const say = (good: boolean, text: string) => {
+    right &&= good;
+    lines.push(`${good ? 'ok   ' : 'wrong'}  ${text}`);
+  };
+  const script = join(folder, 'hooks', 'register.js');
+  const found = existsSync(script) ? /^const COMMAND = (\["[^\n]*\])$/m.exec(readFileSync(script, 'utf8'))?.[1] : undefined;
+  const bun = found ? (JSON.parse(found) as string[])[0]! : undefined;
+  if (bun === undefined) say(false, `command: none in ${tilde(script)}`);
+  else say(existsSync(bun), `command: ${bun} ${existsSync(bun) ? 'exists' : 'does not exist'}`);
+  const stale: string[] = [];
+  for (const [path, text] of modFiles(folder, bun)) if (!existsSync(path) || readFileSync(path, 'utf8') !== text) stale.push(tilde(path));
+  say(!stale.length, stale.length ? `mod: missing, or not as in this checkout: ${stale.join(', ')}` : `mod: ${tilde(folder)} is as in this checkout`);
+  return { lines, fix: right ? null : `${NAME} install --claude` };
 }
 
 /** Codex runs commands in a sandbox that hides other processes and the state folder: ours run outside it. */
@@ -311,10 +333,20 @@ export const installCommand: Command = {
   summary: 'Installs the command, the omp and Pi extensions and the skills (bun i runs it); --codex and --claude set those up',
   usage: USAGE,
   async run(args) {
-    const parsed = parseOptions(args, [], ['no-extension', 'force', 'codex', 'claude']);
+    const parsed = parseOptions(args, [], ['no-extension', 'force', 'codex', 'claude', 'check']);
     if (typeof parsed === 'string' || parsed.rest.length) {
       console.error(`${typeof parsed === 'string' ? `${parsed}. ` : ''}Usage: ${NAME} install ${USAGE}`);
       return 1;
+    }
+    if (parsed.flags.has('check')) {
+      if (!parsed.flags.has('claude') || parsed.flags.size > 2) {
+        console.error(`--check goes with --claude alone: ${NAME} install --claude --check`);
+        return 1;
+      }
+      const { lines, fix } = checkMod(targets(process.platform).claude.mod);
+      for (const line of lines) console.log(line);
+      if (fix) console.log(`fix: ${fix}`);
+      return fix ? 1 : 0;
     }
     const { lines, failed } = install({ extension: !parsed.flags.has('no-extension'), force: parsed.flags.has('force'), codex: parsed.flags.has('codex'), claude: parsed.flags.has('claude') });
     for (const line of lines) console.log(line);

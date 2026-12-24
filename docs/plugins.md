@@ -15,7 +15,8 @@ export default {
 };
 ```
 
-Run `omw groups` in the project. It lists the group as closed, or tells you what is wrong with the file. From now on,
+Run `omw groups` in the project. It lists the group as closed, or tells you what is wrong with the file and exits with 1,
+so you can run it in CI too. From now on,
 new agents in this project can only message each other.
 
 Agents you already had keep their groups. Add one yourself with `omw join atlas AgentGeorge`. Agents read plugins when

@@ -47,6 +47,8 @@ export interface Message extends Sender {
   /** When it was sent, ISO. */
   at: string;
   text: string;
+  /** It wakes nobody (`msg --no-wake`): an idle agent gets it once something else starts a turn. */
+  notice?: true;
   /** What a plugin reads from it (`msg --data <json>`): the plugins of the recipient's folder see it first. */
   data?: unknown;
   /**
@@ -127,12 +129,12 @@ export function queueAutomation(to: string, routine: string, text: string, data?
 }
 
 /** Queues a message for `to`. Its plugin, if any, must be a plugin's name: it goes in the envelope's tag. */
-export function queueMessage(to: string, from: Sender, text: string, root = inboxRoot(), now = new Date(), data?: unknown): Message {
+export function queueMessage(to: string, from: Sender, text: string, root = inboxRoot(), now = new Date(), data?: unknown, notice = false): Message {
   if (from.plugin !== undefined && !PLUGIN_NAME.test(from.plugin)) throw new Error(`Invalid plugin name "${from.plugin}": use lower case letters, digits and -.`);
   const queue = join(spoolDir(to, root), 'queue');
   mkdirSync(queue, { recursive: true });
   const id = messageId(now);
-  const message: Message = { id, ...from, to, at: now.toISOString(), text, ...(data === undefined ? {} : { data }) };
+  const message: Message = { id, ...from, to, at: now.toISOString(), text, ...(notice ? { notice } : {}), ...(data === undefined ? {} : { data }) };
   writeJsonAtomic(join(queue, `${id}.json`), message);
   return message;
 }

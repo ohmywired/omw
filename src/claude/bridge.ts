@@ -1,14 +1,17 @@
 import { createInterface } from 'node:readline';
 import { createBridge, type Bridge, type Remote } from '../lib/bridge.ts';
+import { followCompactions, type Following } from './compactions.ts';
 
-/** What the mod (mod/hooks/register.js) says, a line of JSON each. */
+/**
+ * What the mod (mod/hooks/register.js) says, a line of JSON each. The mod is a copy, made by install: until that runs
+ * again, one of an earlier checkout may say other things, which are passed over, and know fewer orders.
+ */
 type FromMod =
   | { is: 'start'; pid: number; conversation: string }
   | { is: 'opened'; conversation: string }
   | { is: 'turn'; on: boolean; stopped?: boolean }
   | { is: 'typed'; text: string }
   | { is: 'edited'; text: string }
-  | { is: 'compacted'; tokensBefore?: number }
   | { is: 'answer'; id: number; error?: string }
   | { is: 'end' };
 
@@ -26,9 +29,12 @@ export async function runBridge(input: NodeJS.ReadableStream, output: NodeJS.Wri
     return answer.promise;
   };
   const remote: Remote = {
-    submit: (text, aside) => request({ do: 'submit', text, aside }),
+    submit: (text, how) => request({ do: 'submit', text, aside: how !== 'wake', notice: how === 'notice' }),
     abort: () => request({ do: 'abort' }),
-    compact: (instructions) => request({ do: 'compact', instructions }),
+    async compact(instructions) {
+      await request({ do: 'compact', instructions });
+      await compactions?.look();
+    },
     fill: (text) => order({ do: 'fill', text }),
     status: (text) => order({ do: 'status', text }),
     line: (text) => order({ do: 'line', text }),
@@ -37,10 +43,19 @@ export async function runBridge(input: NodeJS.ReadableStream, output: NodeJS.Wri
   };
 
   let bridge: Bridge | undefined;
+  let compactions: Following | undefined;
+  const follow = (conversation: string) => {
+    compactions?.stop();
+    compactions = followCompactions(conversation, async (tokensBefore) => {
+      order({ do: 'compacted' });
+      await bridge!.compacted(tokensBefore);
+    });
+  };
   for await (const line of createInterface({ input })) {
     const said = JSON.parse(line) as FromMod;
     if (said.is === 'start') {
       bridge = createBridge({ harness: 'claude', remote, pid: said.pid, conversation: said.conversation, folder: process.cwd() });
+      follow(said.conversation);
       // Not awaited: what the session does meanwhile is read as it happens.
       void bridge.start().then((isAgent) => {
         // No agent (outside herdr, kept out by a plugin): nothing to do here.
@@ -56,13 +71,17 @@ export async function runBridge(input: NodeJS.ReadableStream, output: NodeJS.Wri
       continue;
     }
     if (!bridge) continue;
-    if (said.is === 'turn') await (said.on ? bridge.turnStarted() : bridge.turnEnded(said.stopped ?? false));
-    else if (said.is === 'typed') await bridge.typed(said.text);
+    if (said.is === 'turn') {
+      await compactions!.look();
+      await (said.on ? bridge.turnStarted() : bridge.turnEnded(said.stopped ?? false));
+    } else if (said.is === 'typed') await bridge.typed(said.text);
     else if (said.is === 'edited') bridge.edited(said.text);
-    else if (said.is === 'compacted') await bridge.compacted(said.tokensBefore);
-    else if (said.is === 'opened') await bridge.opened(said.conversation);
-    else break;
+    else if (said.is === 'opened') {
+      follow(said.conversation);
+      await bridge.opened(said.conversation);
+    } else if (said.is === 'end') break;
   }
   // The session ended, or Claude Code did.
+  compactions?.stop();
   await bridge?.stop();
 }

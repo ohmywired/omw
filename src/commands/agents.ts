@@ -7,7 +7,7 @@ import { tilde } from '../lib/paths.ts';
 import { readRegistry, type AgentEntry } from '../lib/registry.ts';
 import { presenceOf, queuedCount, type Presence } from '../lib/spool.ts';
 
-const USAGE = '[--group <name>] [--all] [--full]';
+const USAGE = '[--group <name>] [--all] [--full] [--json]';
 
 /** An agent as the list shows it. */
 export interface AgentRow {
@@ -16,6 +16,33 @@ export interface AgentRow {
   presence: Presence | null;
   waiting: number;
   words: LastWords;
+}
+
+/** An agent in `agents --json`: a contract (docs/how-it-works.md), which only grows. */
+export interface AgentJson {
+  id: string;
+  handle: string;
+  role: string | null;
+  groups: string[];
+  folder: string;
+  harness: string;
+  /** Where it runs, or last ran. */
+  pane: string | null;
+  session: string | null;
+  conversation: string | null;
+  running: boolean;
+  /** Null when it does not run. */
+  state: Presence['state'] | null;
+  waiting: number;
+  lastSaid: LastWords;
+}
+
+function asJson({ entry, groups, presence, waiting, words }: AgentRow): AgentJson {
+  const { id, handle, role, folder, harness, pane, session, conversation } = entry;
+  return {
+    id, handle, role, groups, folder, harness, pane, session,
+    conversation: conversation ?? null, running: presence !== null, state: presence?.state ?? null, waiting, lastSaid: words,
+  };
 }
 
 /** What an agent last said, on one line: its recap since its last prompt, else its last reply. */
@@ -57,7 +84,7 @@ export const agents: Command = {
   summary: 'Lists the agents you share a group with (from a shell, all agents): groups, folder, state, last reply',
   usage: USAGE,
   async run(args) {
-    const parsed = parseOptions(args, ['group'], ['all', 'full']);
+    const parsed = parseOptions(args, ['group'], ['all', 'full', 'json']);
     if (typeof parsed === 'string' || parsed.rest.length) {
       console.error(`${typeof parsed === 'string' ? `${parsed}. ` : ''}Usage: ${NAME} agents ${USAGE}`);
       return 1;
@@ -70,8 +97,9 @@ export const agents: Command = {
     const entries = readRegistry();
     const { entry: me, why } = callerOf(entries);
     const mine = me ? memberOf(me) : null;
-    if (me) console.log(`You are ${me.handle}${usesGroups(mine!) ? `, in ${mine!.join(', ')}` : ''}.`);
-    else if (why) console.error(`Not running as an agent: ${why}`);
+    const json = parsed.flags.has('json');
+    if (me && !json) console.log(`You are ${me.handle}${usesGroups(mine!) ? `, in ${mine!.join(', ')}` : ''}.`);
+    else if (!me && why) console.error(`Not running as an agent: ${why}`);
     const rows: AgentRow[] = [];
     let resting = 0;
     for (const entry of entries) {
@@ -86,6 +114,10 @@ export const agents: Command = {
       }
       const words = entry.conversation ? lastWords(entry.conversation) : { text: null, recap: null };
       rows.push({ entry, groups, presence, waiting, words });
+    }
+    if (json) {
+      console.log(JSON.stringify({ you: me?.id ?? null, agents: rows.map(asJson) }));
+      return 0;
     }
     let running = 0;
     for (const row of rows) if (row.presence) running++;

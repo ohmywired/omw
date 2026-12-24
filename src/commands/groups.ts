@@ -18,8 +18,10 @@ export const groups: Command = {
     const entries = readRegistry();
     const { entry: me } = callerOf(entries);
     const mine = me ? memberOf(me) : [];
-    const folder = me?.folder ?? process.cwd();
-    const rules = rulesFrom(entries, [folder]);
+    // This folder too, wherever the agent asking was started: it checks that the plugins here load.
+    const folders = [...new Set([me?.folder ?? process.cwd(), process.cwd()])];
+    const plugins = folders.flatMap((folder) => pluginsFor(folder));
+    const rules = rulesFrom(entries, folders);
     /** Per group: its agents running, and in all. */
     const counts = new Map<string, { running: number; all: number }>([[DEFAULT_GROUP, { running: 0, all: 0 }]]);
     for (const entry of entries) {
@@ -32,7 +34,7 @@ export const groups: Command = {
       }
     }
     // One that a plugin here has rules for is listed before any agent is in it: the plugin's author sees that it loads.
-    for (const { plugin } of pluginsFor(folder)) {
+    for (const { plugin } of plugins) {
       for (const name in plugin.groups) if (!counts.has(name)) counts.set(name, { running: 0, all: 0 });
     }
     const table = [['GROUP', 'RUNNING', 'AGENTS', 'SETTINGS']];
