@@ -76,3 +76,6 @@ bun src/cli.ts codex
 
 Claude Code runs the inbox only once installed: `bun src/cli.ts install --claude` points the person's Claude Code at this
 checkout, so ask first.
+
+After a change to the site or the docs it shows, look at it: `bun src/website/build.ts .private/tmp/site`, then serve that
+folder.
