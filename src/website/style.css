@@ -478,41 +478,26 @@ h3 {
   margin-top: 52px;
 }
 
-/* Your input: the one loud band, and a terminal to type in */
-.band {
-  background: var(--cable);
-  color: #17140a;
-  box-shadow: 0 0 0 100vmax var(--cable);
-  clip-path: inset(0 -100vmax);
-}
-.band h2 {
-  font-size: clamp(42px, 7.4vw, 96px);
-  line-height: 0.94;
-  letter-spacing: -0.05em;
-}
-.band .lead {
-  color: #3d3206;
-  font-weight: 500;
-}
-.band .note {
-  color: #4d3f08;
-  max-width: 46em;
-  margin-top: 14px;
-}
-.band .say {
+/* Your input: a terminal to type in */
+.say {
   margin-top: 22px;
   font-size: 22px;
-  font-weight: 620;
+  font-weight: 600;
   letter-spacing: -0.015em;
 }
+.say + .note {
+  max-width: 46em;
+  margin-top: 10px;
+}
 .live {
-  background: var(--ground);
+  position: relative;
+  background: var(--panel);
   color: var(--soft);
+  border: 1px solid var(--line);
   border-radius: 14px;
-  padding: 22px 28px;
+  padding: 22px 26px;
   font: 400 16px/1.7 var(--mono);
   font-variant-ligatures: none;
-  box-shadow: 0 30px 60px -20px rgb(70 50 0 / 55%);
 }
 .log {
   height: 208px;
@@ -736,8 +721,9 @@ h3 {
 }
 
 /*
- * One message, four agents. --t is the time, 0 to 100, and all that moves is worked out from it: a block shows from
- * --from to --to, and a lane's letter leaves at --sent, travels with the time while it waits, and goes in at --at.
+ * One message, four agents, as a video editor shows tracks. --t is the time, 0 to 100, and all that moves is worked out
+ * from it: a clip lasts from --from to --to and is bright once played; a letter leaves at --sent, travels with the
+ * playhead while it waits, and opens at --at.
  */
 @property --t {
   syntax: '<number>';
@@ -754,10 +740,11 @@ h3 {
   }
 }
 .times {
-  --sent: 28;
+  --sent: 34;
   position: relative;
+  overflow: hidden;
   list-style: none;
-  padding: 10px 32px;
+  padding: 0 32px 10px;
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 16px;
@@ -788,83 +775,145 @@ h3 {
   grid-column: 2;
   grid-row: 1 / span 2;
   position: relative;
-  height: 84px;
+  height: 88px;
   align-self: center;
 }
 .lane i {
+  --played: calc(100% * clamp(0, (var(--t) - var(--from)) / (var(--to) - var(--from)), 1));
   position: absolute;
   bottom: 0;
   left: calc(var(--from) * 1%);
-  width: calc((var(--to) - var(--from)) * 1% - 5px);
-  height: 50px;
+  width: calc((var(--to) - var(--from)) * 1% - 3px);
+  height: 46px;
   display: flex;
   align-items: center;
-  padding: 0 13px;
-  border-radius: 8px;
+  padding: 0 12px;
+  border-radius: 6px;
   overflow: hidden;
   white-space: nowrap;
-  font: 400 14px/1 var(--mono);
-  clip-path: inset(0 calc(100% - 100% * clamp(0, (var(--t) - var(--from)) / (var(--to) - var(--from)), 1)) 0 0);
+  font: 500 15px/1 var(--sans);
+  mask-image: linear-gradient(90deg, #000 var(--played), rgb(0 0 0 / 38%) var(--played));
 }
-.lane .work {
+.times .work {
   background: #25392f;
   color: #b9ecd0;
 }
-.lane .rest {
+.times .rest {
   border: 1px dashed #5b574a;
-  color: var(--dim);
+  color: var(--soft);
 }
-.lane .yours {
+.times .yours {
   background: var(--text);
   color: #17140a;
 }
-.lane .stop {
-  background: var(--group);
-  color: #17140a;
+
+/* The ruler: ticks, when it was sent, and the playhead, whose line runs down through the tracks. */
+.times .ruler {
+  padding: 0;
+  margin: 0 -32px;
+  padding-inline: 32px;
+  background: var(--raised);
 }
-/* The moment it was sent, and now. */
-.lane::before,
-.lane::after {
-  content: '';
-  position: absolute;
-  inset-block: -26px;
-  width: 0;
+.times .ruler + li {
+  border-top: 1px solid var(--line);
 }
-.lane::before {
-  left: calc(var(--sent) * 1% - 3px);
-  border-left: 1px dashed var(--cable);
-  opacity: calc(0.5 * clamp(0, var(--t) - var(--sent), 1));
+.times .ruler p {
+  grid-row: 1 / span 2;
+  align-self: center;
+  min-height: 0;
+  font-size: 15px;
 }
-.lane::after {
-  left: calc(var(--t) * 1%);
-  border-left: 2px solid var(--text);
-  opacity: calc(0.7 * clamp(0, 100 - var(--t), 1));
+.ruler p i {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 7px;
+  border-radius: 4px;
+  vertical-align: -2px;
 }
-.letter {
+.ruler p i + i {
+  margin-left: 14px;
+}
+.ruler .lane {
+  height: 46px;
+  background:
+    repeating-linear-gradient(90deg, var(--dim) 0 1px, transparent 1px 10%) bottom / 100% 14px no-repeat,
+    repeating-linear-gradient(90deg, #4a483f 0 1px, transparent 1px 2%) bottom / 100% 7px no-repeat;
+}
+.sent,
+.playhead {
   position: absolute;
   z-index: 1;
-  top: 0;
-  left: calc(clamp(var(--sent), var(--t), var(--at)) * 1% - 3px);
-  width: 34px;
-  height: 24px;
-  margin-left: -17px;
-  border-radius: 4px;
-  opacity: clamp(0, var(--t) - var(--sent) + 1, 1);
-  transform: translateY(calc(22px * clamp(0, (var(--t) - var(--at)) / 2, 1)));
-  background:
-    linear-gradient(to bottom right, transparent 47%, #6b5200 48% 54%, transparent 55%) left / 50% 62% no-repeat,
-    linear-gradient(to bottom left, transparent 47%, #6b5200 48% 54%, transparent 55%) right / 50% 62% no-repeat,
-    var(--cable);
-  box-shadow: 0 0 0 4px var(--panel);
 }
-.letter::after {
-  content: 'waits';
-  position: absolute;
-  left: 44px;
+.sent {
+  left: calc(var(--sent) * 1%);
   top: 0;
-  font: 400 14px/24px var(--mono);
+  padding: 6px 0 0 10px;
+  font: 500 14px/1.4 var(--sans);
   color: var(--cable);
-  opacity: clamp(0, var(--at) - var(--t), 1);
+  opacity: clamp(0, var(--t) - var(--sent) + 1, 1);
+}
+.sent::before,
+.playhead::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100vmax;
+}
+.sent::before {
+  border-left: 1px dashed var(--cable);
+}
+.playhead {
+  left: calc(var(--t) * 1% - 7px);
+  bottom: 0;
+  width: 15px;
+  height: 18px;
+  background: var(--text);
+  clip-path: polygon(0 0, 100% 0, 100% 60%, 57% 100%, 57% 100vmax, 43% 100vmax, 43% 100%, 0 60%);
+}
+.playhead::before {
+  width: 100%;
+  background: var(--text);
+}
+
+.letter {
+  --open: clamp(0, (var(--t) - var(--at)) / 3, 1);
+  position: absolute;
+  z-index: 1;
+  top: 6px;
+  left: calc(clamp(var(--sent), var(--t), var(--at)) * 1% + 8px);
+  width: 36px;
+  height: 26px;
+  overflow: visible;
+  opacity: clamp(0, var(--t) - var(--sent) + 1, 1);
+}
+.letter .back {
+  fill: var(--cable-dark);
+}
+.letter .front {
+  fill: var(--cable);
+}
+.letter .paper {
+  fill: var(--text);
+  stroke: #8b877a;
+  stroke-width: 1.5;
+  transform: translateY(calc(-11px * var(--open)));
+}
+.letter .paper rect {
+  stroke: none;
+}
+.letter .flap {
+  fill: var(--cable);
+  stroke: #6b5200;
+  stroke-linejoin: round;
+  transform-origin: 0 1px;
+}
+.letter .down {
+  transform: scaleY(clamp(0, 1 - 2 * var(--open), 1));
+}
+.letter .up {
+  transform: scaleY(calc(-1 * clamp(0, 2 * var(--open) - 1, 1)));
 }
 
 /* The rest, as cards: what each says, and a small thing that shows it */
@@ -989,8 +1038,56 @@ pre.show {
     transform 0.28s ease-in,
     opacity 0.28s ease-in;
 }
-.rack span .lamp {
+.rack .busy .lamp {
   background: var(--sender);
+  box-shadow: 0 0 10px var(--sender);
+}
+.rack em {
+  display: block;
+  font-style: normal;
+  color: var(--dim);
+}
+.rack .busy em {
+  color: var(--sender);
+}
+/* What a working agent writes: three lines, again and again. */
+.rack .busy::after {
+  content: '';
+  position: absolute;
+  inset: auto 12px 14px;
+  height: 27px;
+  background:
+    linear-gradient(#4f7a65 0 0) 0 0 / 90% 5px no-repeat,
+    linear-gradient(#4f7a65 0 0) 0 11px / 60% 5px no-repeat,
+    linear-gradient(#4f7a65 0 0) 0 22px / 75% 5px no-repeat;
+  animation: write 2s linear infinite;
+}
+@keyframes write {
+  0% {
+    background-size:
+      0 5px,
+      0 5px,
+      0 5px;
+  }
+  30% {
+    background-size:
+      90% 5px,
+      0 5px,
+      0 5px;
+  }
+  55% {
+    background-size:
+      90% 5px,
+      60% 5px,
+      0 5px;
+  }
+  80%,
+  100% {
+    background-size:
+      90% 5px,
+      60% 5px,
+      75% 5px;
+  }
 }
 .rack .mailed::after {
   content: '✉ 1 message';
@@ -1256,9 +1353,15 @@ pre.show {
     width: 100%;
     margin-top: 18px;
   }
-  .lane::before,
-  .lane::after {
-    inset-block: 0;
+  .times .ruler {
+    padding-block: 12px 0;
+  }
+  .times .ruler p {
+    grid-row: auto;
+  }
+  .sent::before,
+  .playhead::before {
+    height: 100%;
   }
   .docs {
     grid-template-columns: minmax(0, 1fr);
@@ -1343,14 +1446,14 @@ pre.show {
   .times {
     padding: 4px 18px;
   }
+  .times .ruler {
+    margin-inline: -18px;
+    padding-inline: 18px;
+  }
   .lane i {
-    padding: 0 6px;
+    padding: 0 5px;
     font: 500 12.5px/1.1 var(--sans);
     white-space: normal;
-  }
-  .lane .stop {
-    padding: 0;
-    justify-content: center;
   }
   .show {
     padding: 16px;

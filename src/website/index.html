@@ -78,13 +78,13 @@
         </div>
       </section>
 
-      <section class="block band" id="input" data-plug="0.92">
+      <section class="block" id="input">
         <h2>Take your time.<br />Your input is sacred.</h2>
         <p class="lead">
           Start typing to an idle agent, and messages wait until you send or clear it. The conversation doesn't move on without
           you, and nothing overwrites your text, sends it or mixes with it.
         </p>
-        <div class="live" id="try">
+        <div class="live" id="try" data-plug="0.92">
           <div class="log">
             <p class="mine">❯ Move the invoices export to v2.</p>
             <p>● Done, and the tests pass. What's next?</p>
@@ -151,32 +151,36 @@ The owner approved it. Delete the old table.
         <h2>One message. Four agents. Always the right moment.</h2>
         <p class="lead">The same message goes to all four at once. Watch when each one gets it.</p>
         <ul class="times" data-plug="0.92">
+          <li class="ruler" aria-hidden="true">
+            <p><i class="work"></i>the agent works <i class="yours"></i>you</p>
+            <div class="lane"><span class="sent">message sent</span><b class="playhead"></b></div>
+          </li>
           <li>
-            <h3>Idle</h3>
-            <p>It wakes up and reads it.</p>
-            <div class="lane" style="--at: 28" aria-hidden="true">
-              <i class="rest" style="--from: 0; --to: 28">idle</i><i class="work" style="--from: 28; --to: 100">reads it, answers</i><b class="letter"></b>
+            <h3>An idle agent</h3>
+            <p>The message wakes it up, and it starts working.</p>
+            <div class="lane" style="--at: 34" aria-hidden="true">
+              <i class="rest" style="--from: 0; --to: 34">nothing to do</i><i class="work" style="--from: 34; --to: 100">wakes up, reads it, starts working</i>{{letter}}
             </div>
           </li>
           <li>
-            <h3>Working</h3>
+            <h3>A working agent</h3>
             <p>It reads it at its next step. Nothing is interrupted.</p>
-            <div class="lane" style="--at: 50" aria-hidden="true">
-              <i class="work" style="--from: 0; --to: 18">edit</i><i class="work" style="--from: 18; --to: 50">run tests</i><i class="work" style="--from: 50; --to: 100">carries on, informed</i><b class="letter"></b>
+            <div class="lane" style="--at: 54" aria-hidden="true">
+              <i class="work" style="--from: 0; --to: 20">edits a file</i><i class="work" style="--from: 20; --to: 54">runs the tests</i><i class="work" style="--from: 54; --to: 100">reads it, keeps working</i>{{letter}}
             </div>
           </li>
           <li>
-            <h3>You pressed Esc</h3>
+            <h3>An agent you stopped</h3>
             <p>You have the floor. It waits for your next prompt (in omp and Pi, for up to a minute).</p>
-            <div class="lane" style="--at: 76" aria-hidden="true">
-              <i class="work" style="--from: 0; --to: 14">edit</i><i class="stop" style="--from: 14; --to: 25">Esc</i><i class="rest" style="--from: 25; --to: 58">you think</i><i class="yours" style="--from: 58; --to: 76">you type</i><i class="work" style="--from: 76; --to: 100">goes on</i><b class="letter"></b>
+            <div class="lane" style="--at: 78" aria-hidden="true">
+              <i class="work" style="--from: 0; --to: 17">edits a file</i><i class="yours" style="--from: 17; --to: 34">you hit Esc</i><i class="rest" style="--from: 34; --to: 55">stopped</i><i class="yours" style="--from: 55; --to: 78">you type a prompt</i><i class="work" style="--from: 78; --to: 100">works, reads it</i>{{letter}}
             </div>
           </li>
           <li>
-            <h3>Closed</h3>
-            <p>It waits on disk, through a reboot too, until the agent is back.</p>
-            <div class="lane" style="--at: 82" aria-hidden="true">
-              <i class="rest" style="--from: 0; --to: 38">closed</i><i class="stop" style="--from: 38; --to: 59">reboot</i><i class="rest" style="--from: 59; --to: 82">opens again</i><i class="work" style="--from: 82; --to: 100">reads</i><b class="letter"></b>
+            <h3>A closed agent</h3>
+            <p>It waits on disk, through a reboot too. Once the agent is back, the message wakes it up.</p>
+            <div class="lane" style="--at: 76" aria-hidden="true">
+              <i class="rest" style="--from: 0; --to: 40">closed</i><i class="yours" style="--from: 40; --to: 58">you reboot</i><i class="rest" style="--from: 58; --to: 76">it's back</i><i class="work" style="--from: 76; --to: 100">wakes up, works</i>{{letter}}
             </div>
           </li>
         </ul>
@@ -196,14 +200,16 @@ The owner approved it. Delete the old table.
           <article>
             <h3>Restart your machine. They all come back.</h3>
             <p>
-              Your agents run in <a href="https://herdr.dev/tui/">herdr</a>, which reopens every pane with its conversation. Names,
-              groups and waiting messages come back too
+              Your agents run in <a href="https://herdr.dev/tui/">herdr</a>, which reopens every pane with its conversation. If a
+              message was waiting, it wakes its agent, and the work goes on
               <small>(<a href="/docs/how-it-works#codex-limitations">some limitations apply to Codex</a>)</small>.
               <a href="/docs/design#why-herdr">Why herdr</a>
             </p>
             <div class="machine show" id="machine">
-              <div class="rack" aria-hidden="true"><span><i class="lamp"></i>AgentDerek</span><span><i class="lamp"></i>AgentWhelk</span><span><i class="lamp"></i>AgentGeorge</span></div>
-              <p><code>3 agents, right where you left them</code><button type="button" hidden>Restart</button></p>
+              <div class="rack" aria-hidden="true">
+                <span class="busy"><i class="lamp"></i>AgentDerek<em>working</em></span><span><i class="lamp"></i>AgentWhelk<em>idle</em></span><span class="busy"><i class="lamp"></i>AgentLena<em>working</em></span>
+              </div>
+              <p><code>2 messages woke 2 agents</code><button type="button" hidden>Restart</button></p>
             </div>
           </article>
           <article>

@@ -315,20 +315,35 @@ if (machine) {
   const panes = [...machine.querySelectorAll('.rack span')];
   const line = machine.querySelector('code');
   const button = machine.querySelector('button');
+  /** The panes a message waits for: it wakes these, and the other stays idle. */
+  const woken = panes.filter((pane) => pane.classList.contains('busy'));
   async function restart() {
     button.disabled = true;
-    panes.at(-1).classList.remove('mailed');
-    for (const pane of panes) pane.classList.add('off');
+    for (const pane of panes) {
+      pane.classList.remove('busy');
+      pane.classList.add('off');
+    }
     line.textContent = 'restarting...';
     await wait(1500);
     line.textContent = '$ herdr';
     await wait(700);
     for (const pane of panes) {
+      pane.querySelector('em').textContent = 'idle';
       pane.classList.remove('off');
       await wait(350);
     }
-    panes.at(-1).classList.add('mailed');
-    line.textContent = '3 agents, right where you left them';
+    line.textContent = 'all 3 are back';
+    await wait(900);
+    for (const pane of woken) {
+      pane.classList.add('mailed');
+      line.textContent = 'a message was waiting';
+      await wait(1300);
+      pane.classList.replace('mailed', 'busy');
+      pane.querySelector('em').textContent = 'working';
+      line.textContent = 'it woke up and got to work';
+      await wait(1100);
+    }
+    line.textContent = '2 messages woke 2 agents';
     button.disabled = false;
   }
   button.hidden = false;

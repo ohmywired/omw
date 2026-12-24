@@ -81,6 +81,10 @@ const footer = `<footer class="bottom"><div>
       <nav aria-label="Footer">${PAGES.map((page) => `<a href="${page.path}">${page.name}</a>`).join('')}<a href="${REPOSITORY}" data-umami-event="github" data-umami-event-where="bottom">GitHub</a></nav>
     </div></footer>`;
 
+/** An envelope that opens: its flap is drawn twice, closed in front of the letter and open behind it. */
+const letter =
+  '<svg class="letter" viewBox="0 0 36 26"><rect class="back" width="36" height="26" rx="3"/><path class="flap up" d="M1 1h34L18 15z"/><g class="paper"><rect x="4" y="3" width="28" height="20" rx="1.5"/><path d="M9 8h18M9 12h12"/></g><path class="front" d="M0 3l18 13L36 3v20a3 3 0 0 1-3 3H3a3 3 0 0 1-3-3z"/><path class="flap down" d="M1 1h34L18 15z"/></svg>';
+
 /** The themes of `omw theme`, each a button that carries what a status line needs to show it. */
 const themes = Object.entries(THEMES)
   .map(([name, { icon, names }]) => `<button type="button" data-theme="${name}" data-icon="${icon}" data-names="${names.slice(0, 2).join(' ')}" aria-pressed="${name === 'cheese'}">${icon} ${name}</button>`)
@@ -164,7 +168,7 @@ export function build(out: string): void {
   // On a dark tile, to be seen in a light browser too. public/favicon.ico (16, 32 and 48 px) is this, for what reads only that.
   const tile = '<rect width="32" height="32" rx="7" fill="#0c0c0a"/><g transform="translate(3.2 3.2) scale(.8)">';
   put('favicon.svg', LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('><path', `>${tile}<path`).replace('</svg>', '</g></svg>'));
-  put('index.html', readFileSync(join(HERE, 'index.html'), 'utf8').replace('{{header}}', header('/')).replace('{{footer}}', footer).replace('{{analytics}}', ANALYTICS).replace('{{themes}}', themes));
+  put('index.html', readFileSync(join(HERE, 'index.html'), 'utf8').replace('{{header}}', header('/')).replace('{{footer}}', footer).replace('{{analytics}}', ANALYTICS).replace('{{themes}}', themes).replaceAll('{{letter}}', letter));
   for (const page of PAGES) {
     put(`${page.path}.html`, docsPage(page));
     // The Markdown itself, for agents: they read it better than HTML.
