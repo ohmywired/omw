@@ -22,7 +22,7 @@ of the pull request in your own words. We close pull requests nobody has read.
 
 ## Security
 
-Found a way for a message to pass for its reader's owner, or to leave its envelope? Report it
+Found a way for another agent's message to pass for yours, or to leave its envelope? Report it
 [privately](https://github.com/ohmywired/omw/security/advisories/new), not in an issue.
 [What ohmywired does not protect against](docs/how-it-works.md#guarantees-and-limits).
 

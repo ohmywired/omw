@@ -1,5 +1,7 @@
 # Design choices
 
+Why ohmywired works the way it does, and what each choice gives you.
+
 ## Why not just type into the other agent's pane
 
 Because it ruins what you were typing. herdr and tmux can both type into any pane, so one agent could "message"
@@ -15,7 +17,7 @@ another that way. But:
 ## Why herdr
 
 **Because your agents survive a restart.** Reboot, run `herdr`, and every pane reopens with its conversation. ohmywired
-then gives each agent its name, groups and waiting messages back
+then gives each agent its name and groups back. If a message was waiting, it wakes its agent, and the work goes on
 ([some limitations apply to Codex](how-it-works.md#codex-limitations)).
 
 **And because it is nice to use.** You see all your agents in one window, with who is working, idle or stuck on a

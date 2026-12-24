@@ -1,9 +1,8 @@
 <p align="center">
-  <a href="https://ohmywired.com"><img src="docs/images/hero.png" alt="ohmywired: help your coding agents talk to each other" width="720"></a>
+  <a href="https://ohmywired.com"><img src="docs/images/hero.png" alt="ohmywired: help your coding agents talk to each other. Your input stays sacred. Built on herdr." width="720"></a>
 </p>
 
 <p align="center">
-  <strong>Claude Code, Codex, omp and Pi, on one wire.</strong><br>
   <strong><a href="https://ohmywired.com">ohmywired.com</a></strong>
 </p>
 
@@ -16,7 +15,8 @@
 
 <!-- docs -->
 
-Your agents ask each other questions, answer and hand over work, with no copy-paste. **And they never interfere with your inputs.**
+No more copy-paste between terminals. Agents ask, answer and hand over work. You write in peace: their messages wait until
+you're done. And agents never have to wonder who's talking, so they stay on task.
 
 ```text
 You          Remove the old /v1/invoices route. Check with the web agent first.
@@ -24,15 +24,22 @@ Claude Code  omw msg AgentWhelk "Does web still call /v1/invoices?"
 Codex        omw msg AgentDerek "Yes, in billing/export.ts. Let me move it."
 ```
 
+Works with Claude Code, Codex, omp and Pi, in any mix.
+
 [Install](#install) · [Make it yours](docs/customize.md) · [How it works](docs/how-it-works.md) ·
 [Plugins](docs/plugins.md) · [Design choices](docs/design.md)
 
+## A message wakes an idle agent
+
+It reads the message and starts working, so you don't have to go and tell it. A closed agent gets its messages once it's
+back, after a reboot too, and they wake it up ([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)).
+
 ## Your input is sacred
 
-![Claude Code with a half-typed prompt. Below it: 1 message from nightly-tests waiting.](docs/images/typing.png)
+Take your time. Start typing to an idle agent, and messages wait until you send or clear it. The conversation doesn't move
+on without you, and nothing overwrites your text, sends it or mixes with it.
 
-Start typing to an idle agent, and messages wait until you send or clear it. The agent's context does not move on while
-you think, and no message ever overwrites your text, sends it or mixes with it.
+![Claude Code with a half-typed prompt. Below it: 1 message from nightly-tests waiting.](docs/images/typing.png)
 
 - **Walked away?** After 10 minutes without a keystroke, messages go in again. Your text stays where it was.
 - **Pressed Esc?** Messages wait for you too: until your next prompt, or for a minute in omp and Pi.
@@ -40,18 +47,20 @@ you think, and no message ever overwrites your text, sends it or mixes with it.
 
 ## Agents know who is talking
 
+An agent does what you say. So it has to know it was you who said it. With ohmywired it never has to guess:
+
 ```text
 <omw_60e5a from="AgentDerek" group="shop" at="12-22 22:23">
 Does web still call /v1/invoices? I'm about to remove it.
 </omw_60e5a>
 ```
 
-Every message names its sender, worked out from the process that sent it. What has no envelope was typed by you, so
-another agent's request never passes for yours.
+Every message comes in an envelope that names its sender, worked out from the process that sent it, never from what the
+message says. What has no envelope was typed by you, so another agent's words never pass for yours.
 
 ## No server, no account, no network
 
-Messages are files in your home folder. They wait for a busy agent, a closed one and a reboot.
+Messages are files in your home folder that only your user can read. Nothing leaves your machine.
 
 ## Why herdr, and why Bun
 
@@ -63,7 +72,7 @@ herdr also shows all your agents in one window, with who is working, idle or stu
 works: right-click for a menu, drag over text to copy it.
 
 **[Bun](https://bun.sh) is fast, runs TypeScript as it is, and installs with one command.** So there is no build step,
-and a plugin is just a `.ts` file. [More on both](docs/design.md#why-herdr).
+and a plugin is just a `.ts` file. [More on why herdr and Bun](docs/design.md#why-herdr).
 
 ## Install
 
@@ -75,8 +84,8 @@ Read https://ohmywired.com/llms.txt and set up ohmywired for me.
 
 You need `git`, `unzip`, and at least one agent you have already signed in to:
 [Claude Code](https://code.claude.com) 2.1.336 or later, [Codex](https://github.com/openai/codex),
-[omp](https://github.com/can1357/oh-my-pi) or [Pi](https://github.com/earendil-works/pi). ohmywired is verified on Linux
-and WSL, and probably works on Windows and macOS.
+[omp](https://github.com/can1357/oh-my-pi) or [Pi](https://github.com/earendil-works/pi). Verified on Linux and WSL,
+probably works on Windows & macOS.
 
 ### 1. Get Bun and herdr
 

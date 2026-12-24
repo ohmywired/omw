@@ -1,5 +1,7 @@
 # How ohmywired works
 
+A message wakes an idle agent, waits while you type to it, and always says who sent it. Here is how.
+
 When an agent starts, ohmywired gives it a name and an inbox: a folder of files. `omw msg` puts a file in another
 agent's folder. That agent's side of ohmywired sees the file and hands it over when the time is right.
 
@@ -9,11 +11,11 @@ That is all of it. There is no server, and nothing leaves your machine.
 
 | The agent is | What happens |
 |---|---|
-| Idle, and you are not typing | The message wakes it. If several wait, they go in one turn at a time |
+| Idle, and you are not typing | The message wakes it, and it starts working. If several wait, they go in one turn at a time |
 | Idle, and you are typing | Messages wait until you send or clear your text. A line by your input says how many, and from whom |
 | Working | It reads all waiting messages at its next step. Nothing is interrupted |
 | Stopped by you with Esc | Messages wait until your next prompt. In omp and Pi, for up to a minute |
-| Closed | Messages wait until it starts again |
+| Closed | Messages wait on disk, through a reboot too. Once it is back, they wake it |
 
 If you leave text in the input for 10 minutes without touching it, messages go in again. Your text stays there.
 
@@ -46,11 +48,11 @@ The schema is done, you can start on the API.
   shell.
 - **`at`** is in UTC. A message from a plugin has the plugin's name in the tag: `<omw_team_k3x9q ...>`.
 
-The agent is also told that these are the sender's words and not yours.
+The agent is also told that these are the sender's words and not yours, so it never has to wonder who's talking.
 
 ## Who is who
 
-An agent gets a name the first time it starts in a herdr pane, and nobody else ever gets that name. You can
+An agent gets a name the first time it starts in a [herdr](design.md#why-herdr) pane, and nobody else ever gets that name. You can
 [rename it or choose its name](customize.md#how-agents-get-their-names). Behind it is an ID (`omw_k3x9qa`) that never changes;
 its messages are filed under that. An agent keeps both when you:
 

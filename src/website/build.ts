@@ -28,36 +28,36 @@ const PAGES: Page[] = [
     source: 'README.md',
     path: '/docs',
     name: 'Get started',
-    title: 'Install ohmywired',
-    description: 'Install ohmywired, turn it on for Claude Code, Codex, omp or Pi, and have your agents message each other.',
+    title: 'Install ohmywired for Claude Code, Codex, omp and Pi',
+    description: 'Set up ohmywired so that Claude Code, Codex, omp and Pi can message each other in your terminal. Each step, every command, and how to undo it.',
   },
   {
     source: 'docs/customize.md',
     path: '/docs/customize',
     name: 'Make it yours',
-    title: 'Make ohmywired yours',
-    description: 'Themes and names for your agents, roles, groups, the status line, and instructions they share.',
+    title: 'Name your coding agents and give them roles: ohmywired',
+    description: 'Call your agents Brie, Neo or any name you like. Make one a reviewer, keep projects apart in groups, and give them shared instructions.',
   },
   {
     source: 'docs/how-it-works.md',
     path: '/docs/how-it-works',
     name: 'How it works',
-    title: 'How ohmywired works',
-    description: 'How agents get their identity, when messages are delivered, what the envelope guarantees and what it does not.',
+    title: 'How ohmywired delivers messages between coding agents',
+    description: 'When a message wakes Claude Code, Codex, omp or Pi, when it waits for you to finish typing, how its sender is known, and what is not guaranteed.',
   },
   {
     source: 'docs/plugins.md',
     path: '/docs/plugins',
     name: 'Plugins',
-    title: 'ohmywired plugins',
-    description: 'Close a group, set who may message whom, keep a workspace private, or run your own code beside an agent, such as compacting it with a handoff.',
+    title: 'ohmywired plugins: rules and code for your coding agents',
+    description: 'One TypeScript file decides who may message whom, keeps a workspace private, or compacts an agent with a handoff. With examples you can copy.',
   },
   {
     source: 'docs/design.md',
     path: '/docs/design',
     name: 'Design choices',
-    title: 'ohmywired design choices',
-    description: 'Why ohmywired queues messages instead of typing into panes, and why it is built on herdr and Bun.',
+    title: "Why ohmywired doesn't type into your agents' panes",
+    description: "Typing into another agent's tmux or herdr pane ruins your prompt, and looks like you wrote it. What ohmywired does instead, and why it uses herdr.",
   },
 ];
 
@@ -140,6 +140,7 @@ function shell(path: string, title: string, description: string, main: string, i
     <meta property="og:image" content="${SITE}/og.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="ohmywired: help your coding agents talk to each other. Two ports joined by a yellow cable." />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#0c0c0a" />
     <link rel="icon" href="/favicon.ico" sizes="32x32" />
