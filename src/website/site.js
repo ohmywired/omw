@@ -223,7 +223,16 @@ if (terminal) {
   let queue = [];
   let coming = 0;
 
+  /** What the log grows to once something new is in it: room for a prompt and the three messages after it. */
+  const OPEN = '243px';
+
   function write(kind, text, head) {
+    if (log.style.height !== OPEN) {
+      // From its height in pixels, or there is nothing to move from.
+      log.style.height = `${log.offsetHeight}px`;
+      void log.offsetHeight;
+      log.style.height = OPEN;
+    }
     const line = document.createElement('p');
     line.className = `${kind} new`;
     if (head) line.append(Object.assign(document.createElement('b'), { textContent: head }));

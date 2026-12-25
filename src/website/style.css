@@ -500,7 +500,7 @@ h3 {
   font-variant-ligatures: none;
 }
 .log {
-  height: 208px;
+  transition: height 0.45s cubic-bezier(0.3, 0.7, 0.2, 1);
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
