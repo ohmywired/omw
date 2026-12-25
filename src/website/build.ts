@@ -119,11 +119,12 @@ function docsPage(page: Page): string {
     .replace(/(<a href=")([^"]+)"/g, (_, start: string, href: string) => `${start}${linkOnSite(href, page.source)}"`)
     .replaceAll('<table>', '<div class="table"><table>')
     .replaceAll('</table>', '</table></div>');
-  const menu = PAGES.map((other) => `<a href="${other.path}"${other === page ? ' aria-current="page"' : ''}>${other.name}</a>`).join('');
-  return shell(page.path, page.title, page.description, `<main id="main" class="docs"><aside aria-label="Docs">${menu}</aside><article>${body}</article></main>`);
+  const sections = [...body.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)].map(([, id, heading = '']) => `<a href="#${id}">${heading.replace(/<[^>]+>/g, '')}</a>`).join('');
+  const menu = PAGES.map((other) => (other === page ? `<a href="${other.path}" aria-current="page">${other.name}</a><div class="sections">${sections}</div>` : `<a href="${other.path}">${other.name}</a>`)).join('');
+  return shell(page.path, page.title, page.description, `<main id="main" class="docs"><aside aria-label="Docs">${menu}</aside><article>${body}</article></main>`, { script: '/docs.js' });
 }
 
-function shell(path: string, title: string, description: string, main: string, index = true): string {
+function shell(path: string, title: string, description: string, main: string, { index = true, script = '' } = {}): string {
   return `<!doctype html>
 <html lang="en">
   <head>
@@ -147,6 +148,7 @@ function shell(path: string, title: string, description: string, main: string, i
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="stylesheet" href="/style.css" />
+    ${script ? `<script src="${script}" type="module" blocking="render"></script>` : ''}
     ${ANALYTICS}
   </head>
   <body>
@@ -165,7 +167,7 @@ export function build(out: string): void {
   const put = (path: string, text: string) => writeFileSync(join(out, path), text);
   cpSync(join(HERE, 'public'), out, { recursive: true });
   cpSync(join(ROOT, 'docs', 'images'), join(out, 'images'), { recursive: true });
-  for (const file of ['style.css', 'site.js']) cpSync(join(HERE, file), join(out, file));
+  for (const file of ['style.css', 'site.js', 'docs.js']) cpSync(join(HERE, file), join(out, file));
   // On a dark tile, to be seen in a light browser too. public/favicon.ico (16, 32 and 48 px) is this, for what reads only that.
   const tile = '<rect width="32" height="32" rx="7" fill="#0c0c0a"/><g transform="translate(3.2 3.2) scale(.8)">';
   put('favicon.svg', LOGO.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ').replace('><path', `>${tile}<path`).replace('</svg>', '</g></svg>'));
@@ -177,7 +179,7 @@ export function build(out: string): void {
   }
   put(
     '404.html',
-    shell('/404', 'Nothing here: ohmywired', 'This page does not exist.', '<main id="main" class="missing"><h1>Nothing is plugged in here.</h1><p class="lead">This page does not exist. <a href="/">Go to the start</a> or <a href="/docs">read the docs</a>.</p></main>', false),
+    shell('/404', 'Nothing here: ohmywired', 'This page does not exist.', '<main id="main" class="missing"><h1>Nothing is plugged in here.</h1><p class="lead">This page does not exist. <a href="/">Go to the start</a> or <a href="/docs">read the docs</a>.</p></main>', { index: false }),
   );
   put('robots.txt', `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
   put(

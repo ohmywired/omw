@@ -1227,29 +1227,70 @@ pre.show {
   margin: 0 auto;
   padding: 48px 32px 96px;
   display: grid;
-  grid-template-columns: 200px minmax(0, 760px);
-  gap: 72px;
+  grid-template-columns: 232px minmax(0, 760px);
+  gap: 40px;
 }
 .docs aside {
   position: sticky;
   top: 112px;
   align-self: start;
   display: grid;
-  gap: 4px;
+  max-height: calc(100vh - 136px);
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: linear-gradient(var(--line), var(--line)) 0 0 / 3px 100% no-repeat;
 }
 .docs aside a {
+  display: block;
   text-decoration: none;
   color: var(--soft);
-  padding: 6px 12px;
-  border-left: 3px solid var(--line);
+  padding: 8px 12px 8px 15px;
+  transition: color 0.2s;
 }
 .docs aside a:hover {
   color: var(--cable);
 }
 .docs aside a[aria-current] {
   color: var(--text);
-  border-color: var(--cable);
+}
+.docs aside a[aria-current='page'] {
   font-weight: 600;
+}
+.docs aside:not(.tracked) a[aria-current='page'] {
+  box-shadow: inset 3px 0 var(--cable);
+}
+.docs .sections {
+  padding-bottom: 6px;
+}
+.docs .sections a {
+  padding: 4px 12px 4px 29px;
+  font-size: 15px;
+  line-height: 1.4;
+}
+/* What docs.js slides along the menu to the section being read. */
+.docs .marker {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  background: var(--cable);
+  transition:
+    transform 0.35s cubic-bezier(0.3, 0.7, 0.2, 1),
+    height 0.35s cubic-bezier(0.3, 0.7, 0.2, 1);
+  view-transition-name: marker;
+}
+/* From one page of the docs to the next, the mark slides too. */
+@media (prefers-reduced-motion: no-preference) {
+  @view-transition {
+    navigation: auto;
+  }
+}
+::view-transition-group(root) {
+  animation-duration: 0.18s;
+}
+::view-transition-group(marker) {
+  animation-duration: 0.35s;
+  animation-timing-function: cubic-bezier(0.3, 0.7, 0.2, 1);
 }
 .docs article > * + * {
   margin-top: 20px;
@@ -1372,10 +1413,23 @@ pre.show {
     position: static;
     display: flex;
     flex-wrap: wrap;
+    gap: 4px;
+    max-height: none;
+    background: none;
   }
   .docs aside a {
-    border-left: 0;
+    padding: 6px 12px;
     border-bottom: 3px solid var(--line);
+  }
+  .docs aside a[aria-current='page'] {
+    border-color: var(--cable);
+  }
+  .docs aside:not(.tracked) a[aria-current='page'] {
+    box-shadow: none;
+  }
+  .docs .sections,
+  .docs .marker {
+    display: none;
   }
 }
 @media (max-width: 600px) {
