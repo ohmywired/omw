@@ -1295,6 +1295,40 @@ pre.show {
 .docs article > * + * {
   margin-top: 20px;
 }
+.docs .turns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 72px;
+}
+.docs .turns a {
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  color: var(--text);
+  font-weight: 600;
+  text-decoration: none;
+  transition: border-color 0.2s;
+}
+.docs .turns a:hover {
+  border-color: var(--cable);
+}
+.docs .turns [rel='next'] {
+  grid-column: 2;
+  text-align: right;
+}
+.docs .turns span {
+  display: block;
+  color: var(--dim);
+  font-size: 14px;
+  font-weight: 400;
+}
+.docs .turns [rel='prev'] span::before {
+  content: '← ';
+}
+.docs .turns [rel='next'] span::after {
+  content: ' →';
+}
 .docs h1 {
   font-size: clamp(38px, 5vw, 54px);
 }

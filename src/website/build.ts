@@ -121,7 +121,10 @@ function docsPage(page: Page): string {
     .replaceAll('</table>', '</table></div>');
   const sections = [...body.matchAll(/<h2 id="([^"]+)">(.*?)<\/h2>/g)].map(([, id, heading = '']) => `<a href="#${id}">${heading.replace(/<[^>]+>/g, '')}</a>`).join('');
   const menu = PAGES.map((other) => (other === page ? `<a href="${other.path}" aria-current="page">${other.name}</a><div class="sections">${sections}</div>` : `<a href="${other.path}">${other.name}</a>`)).join('');
-  return shell(page.path, page.title, page.description, `<main id="main" class="docs"><aside aria-label="Docs">${menu}</aside><article>${body}</article></main>`, { script: '/docs.js' });
+  const at = PAGES.indexOf(page);
+  const turn = (to: Page | undefined, rel: 'prev' | 'next', label: string) => (to ? `<a href="${to.path}" rel="${rel}"><span>${label}</span>${to.name}</a>` : '');
+  const turns = `<nav class="turns" aria-label="Previous and next page">${turn(PAGES[at - 1], 'prev', 'Previous')}${turn(PAGES[at + 1], 'next', 'Next')}</nav>`;
+  return shell(page.path, page.title, page.description, `<main id="main" class="docs"><aside aria-label="Docs">${menu}</aside><article>${body}${turns}</article></main>`, { script: '/docs.js' });
 }
 
 function shell(path: string, title: string, description: string, main: string, { index = true, script = '' } = {}): string {
