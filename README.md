@@ -234,5 +234,8 @@ rm -rf ~/.ohmywired ~/.local/state/omw      # the code, and your agents' names a
 
 ## Contributing
 
-Pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Made by [Samuel Batista](https://sambatista.com).
+Pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
+
+Made by [Samuel Batista](https://sambatista.com).
+
 [MIT](LICENSE): use it for anything.
