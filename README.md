@@ -31,8 +31,8 @@ Works with Claude Code, Codex, omp and Pi, in any mix.
 
 ## A message wakes an idle agent
 
-It reads the message and starts working, so you don't have to go and tell it. A closed agent gets its messages once it's
-back, after a reboot too, and they wake it up ([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)).
+It reads the message and gets to work, no nudge from you needed. Closed an agent, or rebooted? Its messages wait, and wake
+it up when it's back ([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)).
 
 ![Claude Code asks Codex to move a file to v2. The message wakes Codex, which makes the change, and its answer wakes Claude Code.](docs/images/demo.webp)
 
