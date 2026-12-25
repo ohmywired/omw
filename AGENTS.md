@@ -20,6 +20,7 @@ Two things matter more than anything else here:
 | `src/cli.ts`, `src/commands/` | The `omw` command, one file per subcommand, listed in `commands/index.ts` |
 | `src/omp/extension.ts` | The inbox: identity, delivery, the envelope, the agent's instructions |
 | `src/pi/`, `src/claude/`, `src/codex/` | What fits that inbox to each agent |
+| `herdr-plugin.toml`, `src/herdr/plugin.ts` | The herdr plugin: it installs ohmywired, and shows agents and messages in popups |
 | `src/lib/bridge.ts` | Runs the inbox beside an agent it cannot be loaded in: Claude Code, Codex |
 | `src/lib/hooks.ts` | The smaller inbox of a plain `codex` |
 | `src/lib/plugins.ts` | The plugin API, documented in `docs/plugins.md` |

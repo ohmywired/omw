@@ -24,7 +24,8 @@ Claude Code  omw msg AgentWhelk "Does web still call /v1/invoices?"
 Codex        omw msg AgentDerek "Yes, in billing/export.ts. Let me move it."
 ```
 
-Works with Claude Code, Codex, omp and Pi, in any mix.
+Works with [Claude Code, Codex](docs/claude-code-and-codex.md), omp and Pi, in any mix. You are not tied to one company's
+agent: your groups, roles and plugins work the same in all of them.
 
 [Install](#install) · [Make it yours](docs/customize.md) · [How it works](docs/how-it-works.md) ·
 [Plugins](docs/plugins.md) · [Design choices](docs/design.md)
@@ -113,7 +114,8 @@ cd ~/.ohmywired
 bun i
 ```
 
-Keep the folder: `omw` runs from it.
+Keep the folder: `omw` runs from it. If you already use herdr, `herdr plugin install ohmywired/omw` does this step for you,
+and adds [two popups](docs/customize.md#in-herdr).
 
 ### 3. Turn on your agents
 

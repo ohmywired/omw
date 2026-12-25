@@ -172,6 +172,30 @@ export default {
 
 For agents of one project, whatever their group, use `prompt: () => ['Run the tests before you say you are done.']`.
 
+## In herdr
+
+ohmywired is also a herdr plugin. It adds two popups: who is here, and the recent messages.
+
+```sh
+herdr plugin install ohmywired/omw
+```
+
+Give each a key in `~/.config/herdr/config.toml`, then run `herdr server reload-config`:
+
+```toml
+[[keys.command]]
+key = "prefix+a"
+type = "plugin_action"
+command = "ohmywired.omw.agents"
+
+[[keys.command]]
+key = "prefix+m"
+type = "plugin_action"
+command = "ohmywired.omw.inbox"
+```
+
+With herdr's usual prefix, that is `ctrl+b`, then `a` or `m`.
+
 ## After a change
 
 Agents read these files when they start, so restart the ones that are running. `omw groups`, run in the project, tells

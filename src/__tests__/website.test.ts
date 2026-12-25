@@ -9,7 +9,7 @@ test('every link of the site leads somewhere: a page, a file or a heading it has
   build(out);
   const page = (path: string) => join(out, path === '/' ? 'index.html' : existsSync(join(out, `${path}.html`)) ? `${path}.html` : path);
   const broken: string[] = [];
-  for (const path of ['/', '/docs', '/docs/customize', '/docs/how-it-works', '/docs/plugins', '/docs/design', '/404']) {
+  for (const path of ['/', '/docs', '/docs/customize', '/docs/how-it-works', '/docs/claude-code-and-codex', '/docs/plugins', '/docs/design', '/404']) {
     const html = readFileSync(page(path), 'utf8');
     expect(html).not.toContain('{{');
     for (const [, link] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
@@ -33,7 +33,7 @@ test('llms.txt is what the format asks for, leads only to pages the site has, an
     const lines = section.split('\n').slice(1).filter(Boolean);
     expect(lines.filter((line) => !/^- \[[^\]]+\]\(https:\/\/\S+\): \S/.test(line)).length).toBeLessThanOrEqual(1);
   }
-  const markdown = ['docs.md', 'docs/customize.md', 'docs/how-it-works.md', 'docs/plugins.md', 'docs/design.md'].map((file) => readFileSync(join(out, file), 'utf8'));
+  const markdown = ['docs.md', 'docs/customize.md', 'docs/how-it-works.md', 'docs/claude-code-and-codex.md', 'docs/plugins.md', 'docs/design.md'].map((file) => readFileSync(join(out, file), 'utf8'));
   for (const page of [text, ...markdown]) {
     expect(page).not.toContain('{{');
     for (const [, link] of page.matchAll(/\]\(([^)\s]+)\)/g)) {

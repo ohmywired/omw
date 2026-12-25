@@ -46,6 +46,13 @@ const PAGES: Page[] = [
     description: 'When a message wakes Claude Code, Codex, omp or Pi, when it waits for you to finish typing, how its sender is known, and what is not guaranteed.',
   },
   {
+    source: 'docs/claude-code-and-codex.md',
+    path: '/docs/claude-code-and-codex',
+    name: 'Claude Code and Codex',
+    title: 'How to make Claude Code and Codex talk to each other',
+    description: 'Let Claude Code message Codex, and Codex message Claude Code, without copying text between terminals. How to set it up, and how it compares to other ways.',
+  },
+  {
     source: 'docs/plugins.md',
     path: '/docs/plugins',
     name: 'Plugins',
@@ -96,7 +103,8 @@ const markdownOf = (page: Page) => readFileSync(join(ROOT, page.source), 'utf8')
 /** A page's Markdown for agents, each link a whole address: another page's Markdown, else the file in the repository. */
 function markdownPage(page: Page): string {
   return markdownOf(page).replace(/(\]\()([^)\s]+)\)/g, (_, start: string, href: string) => {
-    if (href.startsWith('docs/images/')) return `${start}${SITE}/images/${href.slice('docs/images/'.length)})`;
+    const image = /^(?:docs\/)?images\/(.+)/.exec(href);
+    if (image) return `${start}${SITE}/images/${image[1]})`;
     if (href.startsWith('#')) return `${start}${href})`;
     const [address = '', anchor] = linkOnSite(href, page.source).split('#');
     return `${start}${address.startsWith('/') ? `${SITE}${address}.md` : address}${anchor ? `#${anchor}` : ''})`;
@@ -115,7 +123,7 @@ function linkOnSite(href: string, source: string): string {
 function docsPage(page: Page): string {
   const body = Bun.markdown
     .html(markdownOf(page), { headings: true })
-    .replaceAll('src="docs/images/', 'src="/images/')
+    .replace(/src="(?:docs\/)?images\//g, 'src="/images/')
     .replace(/(<a href=")([^"]+)"/g, (_, start: string, href: string) => `${start}${linkOnSite(href, page.source)}"`)
     .replaceAll('<table>', '<div class="table"><table>')
     .replaceAll('</table>', '</table></div>');

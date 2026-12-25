@@ -1,0 +1,39 @@
+# What `herdr plugin install ohmywired/omw` reads. herdr keeps its own copy of this repository, a new one at each update,
+# so the build puts ohmywired in ~/.ohmywired, where agents can count on it.
+id = "ohmywired.omw"
+name = "ohmywired"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "Claude Code, Codex, omp and Pi message each other. Messages wait while you type, and say who sent them."
+platforms = ["linux", "macos", "windows"]
+
+[[build]]
+command = ["bun", "src/herdr/plugin.ts", "setup"]
+
+[[panes]]
+id = "agents"
+title = "Agents"
+placement = "popup"
+width = "80%"
+height = "60%"
+command = ["bun", "src/herdr/plugin.ts", "agents"]
+
+[[panes]]
+id = "inbox"
+title = "Messages"
+placement = "popup"
+width = "80%"
+height = "80%"
+command = ["bun", "src/herdr/plugin.ts", "inbox"]
+
+[[actions]]
+id = "agents"
+title = "ohmywired: who is here"
+contexts = ["workspace", "pane"]
+command = ["bun", "src/herdr/plugin.ts", "open", "agents"]
+
+[[actions]]
+id = "inbox"
+title = "ohmywired: recent messages"
+contexts = ["workspace", "pane"]
+command = ["bun", "src/herdr/plugin.ts", "open", "inbox"]
