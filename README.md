@@ -34,6 +34,8 @@ Works with Claude Code, Codex, omp and Pi, in any mix.
 It reads the message and starts working, so you don't have to go and tell it. A closed agent gets its messages once it's
 back, after a reboot too, and they wake it up ([some limitations apply to Codex](docs/how-it-works.md#codex-limitations)).
 
+![Claude Code asks Codex to move a file to v2. The message wakes Codex, which makes the change, and its answer wakes Claude Code.](docs/images/demo.webp)
+
 ## Your input is sacred
 
 Take your time. Start typing to an idle agent, and messages wait until you send or clear it. The conversation doesn't move
