@@ -43,7 +43,7 @@ What runs depends on the agent:
 
 - **omp**: everything on this page, and all of omp's extension API.
 - **Pi**: the same, but in Node. Do not use `Bun`, and write `import.meta.dirname` for `import.meta.dir`.
-- **Claude Code and `omw codex`**: everything on this page. `pi` has only the events `agent_start`, `agent_end`,
+- **Claude Code, `omw codex` and OpenCode**: everything on this page. `pi` has only the events `agent_start`, `agent_end`,
   `session_compact` and `session_switch`, which is enough for the examples below
   ([some limitations apply to Codex](how-it-works.md#codex-limitations)).
 
@@ -96,7 +96,7 @@ export default {
 
 | Field | What it is |
 |---|---|
-| `harness` | `omp`, `pi`, `claude` or `codex` |
+| `harness` | `omp`, `pi`, `claude`, `codex` or `opencode` |
 | `folder`, `env` | Where it was started, and its environment variables |
 | `pane`, `socket`, `workspace` | The herdr pane, socket and workspace ID it runs in |
 | `spaceLabel()` | The workspace's name in herdr, or `undefined` if it has none. Asks herdr, so `await` it |

@@ -4,10 +4,26 @@ import { delimiter, dirname, join } from 'node:path';
 import { parseOptions, type Command } from '../lib/command.ts';
 import { NAME } from '../lib/name.ts';
 import { writeJsonAtomic } from '../lib/spool.ts';
-import { binDir, CLAUDE_MOD, claudeDir, codexDir, ENTRY, EXTENSION, ompAgentDir, PI_EXTENSION, piAgentDir, SKILLS, stateDir, tilde } from '../lib/paths.ts';
+import {
+  binDir,
+  CLAUDE_MOD,
+  claudeDir,
+  codexDir,
+  ENTRY,
+  EXTENSION,
+  ompAgentDir,
+  OPENCODE_SERVER,
+  OPENCODE_TUI,
+  opencodeDir,
+  PI_EXTENSION,
+  piAgentDir,
+  SKILLS,
+  stateDir,
+  tilde,
+} from '../lib/paths.ts';
 import { removeTheme, themeFile } from './theme.ts';
 
-const USAGE = '[--codex] [--claude [--check]] [--no-extension] [--force]';
+const USAGE = '[--codex] [--claude [--check]] [--opencode [--check]] [--no-extension] [--force]';
 
 /** The words that mark a file as ours, so a later install replaces it and nothing else. */
 const MARK = `written by ${NAME} install`;
@@ -30,6 +46,24 @@ export function launcher(platform: NodeJS.Platform = process.platform, entry = E
  */
 export function extensionStub(harness = 'omp', extension = EXTENSION): string {
   return `// The ${NAME} inbox for ${harness} (${MARK}): the extension lives in its checkout.\nexport { default } from ${JSON.stringify(extension)};\n`;
+}
+
+/** What goes in OpenCode's plugins folder: its server part and its TUI part, each loading from this checkout. */
+export function opencodeFiles(folder: string, server = OPENCODE_SERVER, tui = OPENCODE_TUI): [string, string][] {
+  return [
+    [
+      join(folder, 'index.ts'),
+      `// The ${NAME} server plugin for opencode (${MARK}): the plugin lives in its checkout.\nexport { default } from ${JSON.stringify(server)};\n`,
+    ],
+    [
+      join(folder, 'tui.ts'),
+      `// The ${NAME} TUI plugin for opencode (${MARK}): the plugin lives in its checkout.\n` +
+        `import { StyledText, TextRenderable } from '@opentui/core';\n` +
+        `import { createSignal } from 'solid-js';\n` +
+        `import { createOpencodeTui } from ${JSON.stringify(tui)};\n` +
+        `export default createOpencodeTui({ StyledText, TextRenderable, createSignal });\n`,
+    ],
+  ];
 }
 
 /** The skills this checkout ships: each folder of `docs/skills/` holding a SKILL.md, named as the folder. */
@@ -124,6 +158,8 @@ export function placePermissions(path: string, on: boolean): string | null {
 
 /** The first Claude Code whose mods can hold a process open (`$.process.open`). */
 const CLAUDE_SINCE = [2, 1, 336];
+/** The first OpenCode with the V2 server, TUI and RPC plugin APIs. */
+const OPENCODE_SINCE = [2, 1, 0];
 
 /** Why this Claude Code cannot run the mod, or null. One that does not answer is not judged. */
 export function claudeProblem(version: string): string | null {
@@ -133,6 +169,20 @@ export function claudeProblem(version: string): string | null {
     const part = Number(found[index + 1]);
     if (part > CLAUDE_SINCE[index]!) return null;
     if (part < CLAUDE_SINCE[index]!) return `Claude Code ${found[0]} is too old for ${NAME}: run \`claude update\` (needs ${CLAUDE_SINCE.join('.')} or later).`;
+  }
+  return null;
+}
+
+/** Why this OpenCode cannot run the V2 plugin, or null. One that does not answer is not judged. */
+export function opencodeProblem(version: string): string | null {
+  const found = /(?:^|[\s/v])(\d+)\.(\d+)\.(\d+)/.exec(version.trim());
+  if (!found) return null;
+  for (let index = 0; index < OPENCODE_SINCE.length; index++) {
+    const part = Number(found[index + 1]);
+    if (part > OPENCODE_SINCE[index]!) return null;
+    if (part < OPENCODE_SINCE[index]!) {
+      return `OpenCode ${found[1]}.${found[2]}.${found[3]} is too old for ${NAME}: upgrade OpenCode (needs 2.1 or later).`;
+    }
   }
   return null;
 }
@@ -174,6 +224,23 @@ export function checkMod(folder: string): { lines: string[]; fix: string | null 
   return { lines, fix: right ? null : `${NAME} install --claude` };
 }
 
+/** Whether OpenCode's installed plugin files match this checkout and point to files that exist. */
+export function checkOpencode(folder: string): { lines: string[]; fix: string | null } {
+  const lines: string[] = [];
+  let right = true;
+  const say = (good: boolean, text: string) => {
+    right &&= good;
+    lines.push(`${good ? 'ok   ' : 'wrong'}  ${text}`);
+  };
+  const sources = [OPENCODE_SERVER, OPENCODE_TUI];
+  const missingSources = sources.filter((file) => !existsSync(file)).map(tilde);
+  say(!missingSources.length, missingSources.length ? `checkout: missing ${missingSources.join(', ')}` : `checkout: ${tilde(OPENCODE_SERVER)} and ${tilde(OPENCODE_TUI)} exist`);
+  const stale: string[] = [];
+  for (const [path, text] of opencodeFiles(folder)) if (!existsSync(path) || readFileSync(path, 'utf8') !== text) stale.push(tilde(path));
+  say(!stale.length, stale.length ? `plugin: missing, or not as in this checkout: ${stale.join(', ')}` : `plugin: ${tilde(folder)} is as in this checkout`);
+  return { lines, fix: right ? null : `${NAME} install --opencode` };
+}
+
 /** Codex runs commands in a sandbox that hides other processes and the state folder: ours run outside it. */
 const CODEX_RULES = `# ${MARK} --codex: ${NAME} needs its state folder and the process list, which Codex's sandbox hides.\nprefix_rule(pattern=["${NAME}", ${JSON.stringify(AGENT_COMMANDS)}], decision="allow")\n`;
 
@@ -211,12 +278,20 @@ function targets(platform: NodeJS.Platform) {
   });
   const codex = codexDir();
   const claude = claudeDir();
+  const opencode = opencodeDir();
+  const opencodePlugin = join(opencode, 'plugins', NAME);
   return {
     claude: { settings: join(claude, 'settings.json'), mod: join(claude, 'skills', `${NAME}-inbox`), skill: join(claude, 'skills', NAME, 'SKILL.md') },
     codex: {
       hooks: join(codex, 'hooks.json'),
       rules: join(codex, 'rules', `${NAME}.rules`),
       skill: join(codex, 'skills', NAME, 'SKILL.md'),
+    },
+    opencode: {
+      plugin: opencodePlugin,
+      server: join(opencodePlugin, 'index.ts'),
+      skill: join(opencode, 'skills', NAME, 'SKILL.md'),
+      skills: names.map((name) => ({ name, path: join(opencode, 'skills', name, 'SKILL.md') })),
     },
     command: join(binDir(platform), launcher(platform).file),
     harnesses: [place('omp', ompAgentDir(), EXTENSION), place('pi', piAgentDir(), PI_EXTENSION)],
@@ -229,10 +304,10 @@ function targets(platform: NodeJS.Platform) {
  * and the skills. Run again, it changes only what is not already so; it never replaces a file that is not its own,
  * unless forced. Which omps it serves beside another inbox extension is a plugin's `admit`. Linux, macOS and Windows
  * alike. With `codex`, also Codex's hooks, rules and skill; with `claude`, Claude Code's mod,
- * permissions and skill.
+ * permissions and skill; with `opencode`, OpenCode's server and TUI plugin parts and skills.
  */
 export function install(
-  options: { extension: boolean; force: boolean; codex?: boolean; claude?: boolean },
+  options: { extension: boolean; force: boolean; codex?: boolean; claude?: boolean; opencode?: boolean },
   platform: NodeJS.Platform = process.platform,
   path = process.env.PATH ?? process.env.Path ?? '',
 ): Installed {
@@ -248,6 +323,15 @@ export function install(
     if (!options.extension) lines.push(`skipped    ${tilde(extension)} (--no-extension)`);
     else steps.push([extension, extensionStub(harness, source)]);
     for (const skill of skills) steps.push([skill.path, skillText(join(SKILLS, skill.name, 'SKILL.md'))]);
+  }
+  if (options.opencode || existsSync(where.opencode.server)) {
+    if (options.opencode) {
+      const problem = opencodeProblem(spawnSync('opencode', ['--version'], { encoding: 'utf8', shell: platform === 'win32' }).stdout ?? '');
+      if (problem) return { lines, failed: problem };
+    }
+    if (!options.extension) lines.push(`skipped    ${tilde(where.opencode.plugin)} (--no-extension)`);
+    else steps.push(...opencodeFiles(where.opencode.plugin));
+    for (const skill of where.opencode.skills) steps.push([skill.path, skillText(join(SKILLS, skill.name, 'SKILL.md'))]);
   }
   if (options.codex) {
     steps.push([where.codex.rules, CODEX_RULES], [where.codex.skill, skillText(join(SKILLS, NAME, 'SKILL.md'))]);
@@ -273,10 +357,15 @@ export function install(
   if (platform !== 'win32') chmodSync(state, 0o700);
   const onPath = path.split(delimiter).some((folder) => (platform === 'win32' ? folder.toLowerCase() === bin.toLowerCase() : folder === bin));
   if (!onPath) lines.push(`Warning: ${tilde(bin)} is not in your PATH.`);
-  // `bun i` runs this without options: a person with Claude Code or Codex learns here what turns them on.
-  for (const harness of ['claude', 'codex'] as const) {
-    if (!options[harness] && !existsSync(where[harness].skill) && existsSync(harness === 'claude' ? claudeDir() : codexDir())) {
-      lines.push(`${harness === 'claude' ? 'Claude Code' : 'Codex'} is here but not set up: ${NAME} install --${harness}`);
+  // `bun i` runs this without options: a person with Claude Code, Codex or OpenCode learns here what turns them on.
+  const optional = [
+    ['claude', 'Claude Code', claudeDir()],
+    ['codex', 'Codex', codexDir()],
+    ['opencode', 'OpenCode', opencodeDir()],
+  ] as const;
+  for (const [harness, label, folder] of optional) {
+    if (!options[harness] && !existsSync(where[harness].skill) && existsSync(folder)) {
+      lines.push(`${label} is here but not set up: ${NAME} install --${harness}`);
     }
   }
   return { lines, failed: null };
@@ -288,9 +377,22 @@ export function install(
  */
 export function uninstall(platform: NodeJS.Platform = process.platform): string[] {
   const where = targets(platform);
-  const skills = [...where.harnesses.flatMap((harness) => harness.skills), { name: NAME, path: where.codex.skill }, { name: NAME, path: where.claude.skill }];
+  const skills = [
+    ...where.harnesses.flatMap((harness) => harness.skills),
+    ...where.opencode.skills,
+    { name: NAME, path: where.codex.skill },
+    { name: NAME, path: where.claude.skill },
+  ];
   const mod = modFiles(where.claude.mod).map(([path]) => path);
-  const files = [where.command, where.codex.rules, ...mod, ...where.harnesses.map((harness) => harness.extension), ...skills.map((skill) => skill.path)];
+  const opencodePlugin = opencodeFiles(where.opencode.plugin).map(([path]) => path);
+  const files = [
+    where.command,
+    where.codex.rules,
+    ...mod,
+    ...opencodePlugin,
+    ...where.harnesses.map((harness) => harness.extension),
+    ...skills.map((skill) => skill.path),
+  ];
   const lines: string[] = [];
   for (const line of [placeHooks(where.codex.hooks, null), placePermissions(where.claude.settings, false)]) if (line) lines.push(line);
   for (const path of files) {
@@ -302,7 +404,7 @@ export function uninstall(platform: NodeJS.Platform = process.platform): string[
     rmSync(path);
     lines.push(`removed    ${tilde(path)}`);
   }
-  for (const folder of [...skills.map((skill) => dirname(skill.path)), ...mod.map((path) => dirname(path)), where.claude.mod]) {
+  for (const folder of [...skills.map((skill) => dirname(skill.path)), ...mod.map((path) => dirname(path)), where.claude.mod, where.opencode.plugin]) {
     try {
       rmdirSync(folder);
     } catch {
@@ -330,25 +432,35 @@ export const uninstallCommand: Command = {
 
 export const installCommand: Command = {
   name: 'install',
-  summary: 'Installs the command, the omp and Pi extensions and the skills (bun i runs it); --codex and --claude set those up',
+  summary: 'Installs the command, the omp and Pi extensions and the skills (bun i runs it); --codex, --claude and --opencode set those up',
   usage: USAGE,
   async run(args) {
-    const parsed = parseOptions(args, [], ['no-extension', 'force', 'codex', 'claude', 'check']);
+    const parsed = parseOptions(args, [], ['no-extension', 'force', 'codex', 'claude', 'opencode', 'check']);
     if (typeof parsed === 'string' || parsed.rest.length) {
       console.error(`${typeof parsed === 'string' ? `${parsed}. ` : ''}Usage: ${NAME} install ${USAGE}`);
       return 1;
     }
     if (parsed.flags.has('check')) {
-      if (!parsed.flags.has('claude') || parsed.flags.size > 2) {
-        console.error(`--check goes with --claude alone: ${NAME} install --claude --check`);
+      const checkClaude = parsed.flags.has('claude');
+      const checkOpencodeFlag = parsed.flags.has('opencode');
+      if (checkClaude === checkOpencodeFlag || parsed.flags.size > 2) {
+        console.error(`--check goes with --claude or --opencode alone: ${NAME} install --claude --check`);
         return 1;
       }
-      const { lines, fix } = checkMod(targets(process.platform).claude.mod);
+      const { lines, fix } = checkClaude
+        ? checkMod(targets(process.platform).claude.mod)
+        : checkOpencode(targets(process.platform).opencode.plugin);
       for (const line of lines) console.log(line);
       if (fix) console.log(`fix: ${fix}`);
       return fix ? 1 : 0;
     }
-    const { lines, failed } = install({ extension: !parsed.flags.has('no-extension'), force: parsed.flags.has('force'), codex: parsed.flags.has('codex'), claude: parsed.flags.has('claude') });
+    const { lines, failed } = install({
+      extension: !parsed.flags.has('no-extension'),
+      force: parsed.flags.has('force'),
+      codex: parsed.flags.has('codex'),
+      claude: parsed.flags.has('claude'),
+      opencode: parsed.flags.has('opencode'),
+    });
     for (const line of lines) console.log(line);
     if (failed) {
       console.error(`Stopped: ${failed}`);

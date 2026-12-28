@@ -294,11 +294,13 @@ test("a plugin that does not load fails omw groups in its folder, naming the fil
   }
 });
 
-test('install --claude --check changes nothing, and exits 1 with what repairs it', async () => {
+test('install --claude --check and --opencode --check change nothing, and exit 1 with what repairs them', async () => {
   const checked = await run(['install', '--claude', '--check']);
   expect(checked).toMatchObject({ code: 1, stdout: expect.stringMatching(/\nfix: omw install --claude\n$/) });
   expect(existsSync(join(root, '.claude'))).toBe(false);
-  expect((await run(['install', '--check'])).stderr).toContain('--check goes with --claude alone');
+  const opencodeChecked = await run(['install', '--opencode', '--check']);
+  expect(opencodeChecked).toMatchObject({ code: 1, stdout: expect.stringMatching(new RegExp(`\\nfix: ${NAME} install --opencode\\n$`)) });
+  expect((await run(['install', '--check'])).stderr).toContain('--check goes with --claude or --opencode alone');
   expect((await run(['install', '--claude', '--check', '--force'])).code).toBe(1);
 });
 

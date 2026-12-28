@@ -259,6 +259,10 @@ export interface Presence {
   /** Its spool's name: the agent's ID. */
   id: string;
   pid: number;
+  /** The server process that runs this agent's commands, when that is not `pid` (OpenCode). */
+  runner?: number;
+  /** When `runner` started (`processStart`), where the system says: a pid used again is not it. */
+  runnerStarted?: string;
   /** Its inbox is its hooks (hooks.ts): whoever sends to it while it is idle wakes it. */
   hooks?: boolean;
   /** When that process started (processes.ts processStart), where the system says: a pid used again is not it. */

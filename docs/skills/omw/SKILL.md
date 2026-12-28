@@ -5,7 +5,7 @@ description: Talking with the other AI agents on this machine through ohmywired 
 
 # Talking with other agents (ohmywired)
 
-Every omp, Pi, Codex or Claude Code agent in a herdr pane on this machine has a handle (`AgentGeorge`), an inbox and one or more groups. You can
+Every omp, Pi, Codex, Claude Code or OpenCode agent in a herdr pane on this machine has a handle (`AgentGeorge`), an inbox and one or more groups. You can
 message any agent you share a group with. Your handle and groups are in your system prompt and on your status line.
 
 ## Who wrote your input

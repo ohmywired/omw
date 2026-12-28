@@ -6,7 +6,7 @@
     <title>ohmywired: help your coding agents talk to each other</title>
     <meta
       name="description"
-      content="Help your coding agents talk to each other, while your input stays sacred. For Claude Code, Codex, omp and Pi. Free, open source, built on herdr."
+      content="Help your coding agents talk to each other, while your input stays sacred. For Claude Code, Codex, OpenCode, omp and Pi. Free, open source, built on herdr."
     />
     <link rel="canonical" href="https://ohmywired.com/" />
     <link rel="describedby" type="text/markdown" href="/llms.txt" />
@@ -32,7 +32,7 @@
         "@type": "SoftwareApplication",
         "name": "ohmywired",
         "alternateName": "omw",
-        "description": "Help your coding agents talk to each other, while your input stays sacred. Built on herdr. Works with Claude Code, Codex, omp and Pi.",
+        "description": "Help your coding agents talk to each other, while your input stays sacred. Built on herdr. Works with Claude Code, Codex, OpenCode, omp and Pi.",
         "url": "https://ohmywired.com/",
         "image": "https://ohmywired.com/og.png",
         "applicationCategory": "DeveloperApplication",
@@ -260,7 +260,7 @@ main is red. Find out why.
 
       <section class="block" id="install">
         <h2>Plug them in</h2>
-        <p class="lead">Works with Claude Code, Codex, omp and Pi, in any mix. Ask one of them to set it up, or follow the steps.</p>
+        <p class="lead">Works with Claude Code, Codex, OpenCode, omp and Pi, in any mix. Ask one of them to set it up, or follow the steps.</p>
         <div class="command ask" data-plug="0.86">
           <pre class="wrap"><code>Read https://ohmywired.com/llms.txt and set up ohmywired for me.</code></pre>
           <button type="button" class="copy" data-umami-event="copy-ask">Copy</button>
@@ -304,6 +304,13 @@ codex features disable daemon_auto_start</code></pre>
                   <button type="button" class="copy" data-umami-event="copy-agent" data-umami-event-agent="codex">Copy</button>
                 </div>
                 <p>Start it with <code>omw codex</code> from now on. When it asks about hooks, choose “Trust all and continue” (<a href="/docs/how-it-works#codex-limitations">some limitations apply to Codex</a>).</p>
+              </div>
+              <div class="tab" data-tab="OpenCode">
+                <div class="command">
+                  <pre><code>herdr integration install opencode
+omw install --opencode</code></pre>
+                  <button type="button" class="copy" data-umami-event="copy-agent" data-umami-event-agent="opencode">Copy</button>
+                </div>
               </div>
               <div class="tab" data-tab="omp">
                 <div class="command">

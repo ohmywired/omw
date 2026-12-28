@@ -2,9 +2,10 @@ import { dirname } from 'node:path';
 import { sessionOfSocketPath } from './herdr.ts';
 import { envVar } from './name.ts';
 import { tilde } from './paths.ts';
-import { runsWithin } from './processes.ts';
+import { processStart, runsWithin } from './processes.ts';
 import { findEntry, type AgentEntry } from './registry.ts';
-import { inboxRoot, presenceOf, type Sender } from './spool.ts';
+import { alive, inboxRoot, presenceOf, type Presence, type Sender } from './spool.ts';
+import { readSessionRecord } from '../opencode/channel.ts';
 
 /** Who runs a command: the sender a message from it carries, and its agent's entry if it is one. */
 export interface Caller {
@@ -29,12 +30,27 @@ export function agentInPane(entries: AgentEntry[], pane: string, socket: string,
   return undefined;
 }
 
+/** The OpenCode pane agent owning `sessionID` (or its parent session, for a subagent). */
+function agentOfOpencode(entries: AgentEntry[], sessionID: string, root: string): AgentEntry | undefined {
+  const owner = readSessionRecord(sessionID, dirname(root), root)?.agentId;
+  return owner ? findEntry(entries, owner) : undefined;
+}
+
+/** The live OpenCode server pid recorded on `presence`, checked against pid reuse where the system reports start times. */
+function runnerPidOf(presence: Presence | null): number | undefined {
+  const runner = presence?.runner;
+  if (!runner || !alive(runner)) return undefined;
+  if (presence.runnerStarted && (processStart(runner) ?? presence.runnerStarted) !== presence.runnerStarted) return undefined;
+  return runner;
+}
+
 /**
- * Who is running this, by how it runs: an agent, when it runs within that agent's omp (its bash tool), the agent named
- * by the omp's herdr pane or by the `OMW_AGENT_ID` it was started with; else one of the owner's routines, named
- * (`--automation`); else unverified, a shell, with the folder it runs in. An agent never passes for a routine. A process
- * that only inherited a pane's variables (an omp opened from it in another terminal window, and its shell) is not that
- * pane's agent. Never the owner: a person speaks for himself by typing into the agent.
+ * Who is running this, by how it runs: an agent, when it runs within that agent's harness (its bash tool), the agent
+ * named by `OPENCODE_SESSION_ID`, by the `OMW_AGENT_ID` it was started with, or by its herdr pane; else one of the
+ * owner's routines, named (`--automation`); else unverified, a shell, with the folder it runs in. `OPENCODE_SESSION_ID`
+ * is checked first and alone uses `presence.runner`, so commands under OpenCode's shared server cannot pass for another
+ * pane's agent through `OMW_AGENT_ID` or `HERDR_PANE_ID`. Never the owner: a person speaks for himself by typing into
+ * the agent.
  */
 export function callerOf(
   entries: AgentEntry[],
@@ -43,21 +59,32 @@ export function callerOf(
   cwd = process.cwd(),
   root = inboxRoot(),
 ): Caller {
+  const opencode = env.OPENCODE_SESSION_ID;
   const given = env[envVar('AGENT_ID')];
   const pane = env.HERDR_PANE_ID;
   const socket = env.HERDR_SOCKET_PATH;
-  const named = given ? findEntry(entries, given) : pane && socket ? agentInPane(entries, pane, socket, root) : undefined;
-  const pid = named ? presenceOf(named.id, root)?.pid : undefined;
+  const state = dirname(root);
+  const named = opencode
+    ? agentOfOpencode(entries, opencode, root)
+    : given
+      ? findEntry(entries, given)
+      : pane && socket
+        ? agentInPane(entries, pane, socket, root)
+        : undefined;
+  const presence = named ? presenceOf(named.id, root) : null;
+  const pid = opencode ? runnerPidOf(presence) : presence?.pid;
   if (named && pid && runsWithin(pid)) return { sender: { kind: 'agent', from: named.handle, fromId: named.id, fromGroup: null }, entry: named };
   if (automation) return { sender: { kind: 'automation', from: automation, fromId: null, fromGroup: null }, entry: undefined };
   const from = pane ? `pane ${pane} (${tilde(cwd)})` : `shell (${tilde(cwd)})`;
-  const state = tilde(dirname(root));
+  const shownState = tilde(state);
   const why = !named
-    ? given
-      ? `${envVar('AGENT_ID')}=${given} matches no agent in ${state}.`
-      : pane
-        ? `no agent in ${state} runs in herdr pane ${pane}.`
-        : undefined
+    ? opencode
+      ? `OPENCODE_SESSION_ID=${opencode} matches no agent in ${shownState}.`
+      : given
+        ? `${envVar('AGENT_ID')}=${given} matches no agent in ${shownState}.`
+        : pane
+          ? `no agent in ${shownState} runs in herdr pane ${pane}.`
+          : undefined
     : pid
       ? `${named.handle} is pid ${pid}, and this command is not running under it.`
       : `${named.handle}'s ${named.harness} is not running.`;

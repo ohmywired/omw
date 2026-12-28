@@ -4,7 +4,7 @@ id = "ohmywired.omw"
 name = "ohmywired"
 version = "0.1.0"
 min_herdr_version = "0.9.5"
-description = "Claude Code, Codex, omp and Pi message each other. Messages wait while you type, and say who sent them."
+description = "Claude Code, Codex, OpenCode, omp and Pi message each other. Messages wait while you type, and say who sent them."
 platforms = ["linux", "macos", "windows"]
 
 [[build]]

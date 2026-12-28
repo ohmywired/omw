@@ -41,7 +41,7 @@ export interface Policy {
 
 /** An agent starting in a herdr pane, as the start hooks see it. */
 export interface StartInfo {
-  /** `omp`, `pi`, `claude` or `codex`. */
+  /** `omp`, `pi`, `claude`, `codex` or `opencode`. */
   harness: string;
   /** The folder it was spawned in. */
   folder: string;

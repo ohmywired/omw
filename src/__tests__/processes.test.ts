@@ -67,3 +67,15 @@ test('this process, read from the system, runs within itself and within its pare
   expect(runsWithin(process.pid)).toBe(true);
   expect(runsWithin(process.ppid)).toBe(true);
 });
+
+test('runsWithin stops at a nested harness process even when its Unix binary ends in .exe (opencode.exe)', () => {
+  const tree = new Map([
+    [10, { parent: 1, terminal: 'ttys001', name: 'herdr' }],
+    [20, { parent: 10, terminal: 'ttys001', name: 'omp' }],
+    [30, { parent: 20, terminal: 'ttys001', name: 'opencode.exe' }],
+    [40, { parent: 30, terminal: 'ttys001', name: 'zsh' }],
+  ]);
+  const lookup: ProcessLookup = (pid) => tree.get(pid) ?? null;
+  expect(runsWithin(20, 40, lookup)).toBe(false);
+  expect(runsWithin(30, 40, lookup)).toBe(true);
+});

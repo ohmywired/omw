@@ -14,6 +14,9 @@ export const EXTENSION = join(ROOT, 'src', 'omp', 'extension.ts');
 export const PI_EXTENSION = join(ROOT, 'src', 'pi', 'extension.ts');
 /** The mod install gives Claude Code. */
 export const CLAUDE_MOD = join(ROOT, 'src', 'claude', 'mod');
+/** The server and TUI plugin parts install gives OpenCode. */
+export const OPENCODE_SERVER = join(ROOT, 'src', 'opencode', 'server.ts');
+export const OPENCODE_TUI = join(ROOT, 'src', 'opencode', 'tui.ts');
 /** The skills install gives each harness: a folder each, holding its SKILL.md. */
 export const SKILLS = join(ROOT, 'docs', 'skills');
 
@@ -98,6 +101,11 @@ export function codexDir(): string {
 /** Claude Code's own folder: ~/.claude, unless CLAUDE_CONFIG_DIR moves it. */
 export function claudeDir(): string {
   return process.env.CLAUDE_CONFIG_DIR || join(homeDir(), '.claude');
+}
+
+/** OpenCode's own folder: ~/.config/opencode, unless OPENCODE_CONFIG_DIR moves it. */
+export function opencodeDir(): string {
+  return process.env.OPENCODE_CONFIG_DIR || join(homeDir(), '.config', 'opencode');
 }
 
 /** A path as a person reads it: the home folder as `~`. */

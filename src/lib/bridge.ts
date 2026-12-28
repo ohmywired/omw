@@ -15,10 +15,10 @@ import { readRegistry, registryPath, setConversation } from './registry.ts';
 import { inboxRoot } from './spool.ts';
 
 /**
- * omp's inbox (../omp/extension.ts) for a harness driven from a process beside it: Claude Code through a mod
- * (../claude/), Codex through its app server (../codex/). The harness's side says what happens in the session, in the
- * calls below; this keeps what the inbox and its plugins ask about at any moment (idle, the input box), and hands them
- * the same events and context as omp does.
+ * omp's inbox (../omp/extension.ts) for a harness driven through its own runtime: Claude Code through a mod
+ * (../claude/), Codex through its app server (../codex/), OpenCode through its TUI and server plugins (../opencode/).
+ * The harness's side says what happens in the session, in the calls below; this keeps what the inbox and its plugins
+ * ask about at any moment (idle, the input box), and hands them the same events and context as omp does.
  */
 
 /** `wake`: starts a turn on an idle agent; `aside`: goes in the running turn at its next step; `notice`: goes with its next request, and starts no turn. */
@@ -34,8 +34,8 @@ export interface Remote {
   compact(instructions: string): Promise<void>;
   /** Replaces the text in the input box, where it can be reached. */
   fill?(text: string): void;
-  /** Reads the input box, where the harness does not say when it changes: asked only while something waits to go in. */
-  look?(): Promise<string>;
+  /** Reads the input box, where the harness does not say when it changes (undefined when hidden): asked only while something waits to go in. */
+  look?(): Promise<string | undefined>;
   /** Who the agent is, shown quietly. */
   status(text: string | undefined): void;
   /** What the person should see now, by the input box (a message waits); undefined takes it away. */
@@ -51,6 +51,8 @@ export interface BridgeOptions {
   remote: Remote;
   /** The harness's process: the agent runs for as long as it does. */
   pid: number;
+  /** The server process that runs this agent's commands, when that is not `pid` (OpenCode). */
+  runner?: number;
   /** The conversation open now, its file. */
   conversation: string | undefined;
   folder: string;
@@ -70,8 +72,8 @@ export interface Bridge {
   turnEnded(stopped: boolean): Promise<void>;
   /** The person sent something. */
   typed(text: string): Promise<void>;
-  /** The input box holds `text` now. */
-  edited(text: string): void;
+  /** The input box holds `text` now, or `undefined` when an overlay hides it. */
+  edited(text: string | undefined): void;
   /** The conversation was compacted, whoever asked, with its size before where the harness says. */
   compacted(tokensBefore: number | undefined): Promise<void>;
   /** Another conversation is open (/clear, /resume). */
@@ -176,6 +178,7 @@ export function createBridge(options: BridgeOptions): Bridge {
     inPane: options.inPane ?? (() => inHerdrPane(pid)),
     harness: options.harness,
     pid,
+    runner: options.runner,
     ...options.surroundings,
   };
   const inbox = createInbox(pi, {
@@ -190,6 +193,7 @@ export function createBridge(options: BridgeOptions): Bridge {
     root: around.root,
     timers: options.timers,
     pid,
+    runner: around.runner,
     pane: around.env.HERDR_PANE_ID ?? null,
     socket: around.env.HERDR_SOCKET_PATH ?? null,
     record: (id, file) => setConversation(id, file, around.registry),
@@ -210,7 +214,12 @@ export function createBridge(options: BridgeOptions): Bridge {
     if (looking || !idle || !inbox.wants()) return;
     looking = true;
     try {
-      editor = await remote.look!();
+      const read = await remote.look!();
+      if (read === undefined) {
+        seenAt = 0;
+        return;
+      }
+      editor = read;
       seenAt = Date.now();
     } catch (error) {
       failed(error as Error);
@@ -240,7 +249,8 @@ export function createBridge(options: BridgeOptions): Bridge {
       await emit('input', { text, source: 'interactive' });
     },
     edited(text) {
-      editor = text;
+      if (text === undefined) seenAt = 0;
+      else editor = text;
     },
     async compacted(tokensBefore) {
       await emit('session_compact', { compactionEntry: { tokensBefore } });

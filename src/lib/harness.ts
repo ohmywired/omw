@@ -14,6 +14,7 @@ export const HARNESSES: Record<string, Harness> = {
   pi: { program: 'pi', resume: 'pi --resume' },
   codex: { program: 'codex', resume: 'codex resume', noDraft: true },
   claude: { program: 'claude', resume: 'claude --resume' },
+  opencode: { program: 'opencode', resume: 'opencode --continue' },
 };
 
 /** The process names of every harness. */

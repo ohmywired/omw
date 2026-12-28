@@ -240,6 +240,8 @@ export interface InboxOptions {
   timers?: boolean;
   /** The harness's process, when that is not this one (bridge.ts). */
   pid?: number;
+  /** The server process that runs this agent's commands, when that is not `pid` (OpenCode). */
+  runner?: number;
   /** How long messages wait after the person stopped a turn, unless he sends something first; STOPPED_MS. */
   stoppedMs?: number;
   /** Whether the input box was read just now, where it is read only on demand (bridge.ts): one that was not is not free. */
@@ -336,6 +338,7 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
   /** omp shut the session down: a start still finding the identity gives it back. */
   let ended = false;
   const startTime = processStart(pid);
+  const runnerStartTime = options.runner !== undefined ? processStart(options.runner) : null;
 
   function paths() {
     return draftPaths(me!.id, root);
@@ -413,6 +416,8 @@ export function createInbox(pi: InboxPi, options: InboxOptions) {
       {
         id: me!.id,
         pid,
+        ...(options.runner !== undefined ? { runner: options.runner } : {}),
+        ...(runnerStartTime ? { runnerStarted: runnerStartTime } : {}),
         ...(startTime ? { started: startTime } : {}),
         pane: options.pane !== undefined ? options.pane : process.env.HERDR_PANE_ID || null,
         socket: options.socket !== undefined ? options.socket : process.env.HERDR_SOCKET_PATH || null,
@@ -819,6 +824,8 @@ export interface Surroundings {
   harness: string;
   /** Its process, when that is not this one (a hook's Codex): the agent it already runs as may be claimed again. */
   pid?: number;
+  /** The server process that runs this agent's commands, when that is not `pid` (OpenCode). */
+  runner?: number;
   /** Hooks run its inbox: nothing of ours runs in it while it is idle (hooks.ts). */
   hooks?: boolean;
 }
@@ -857,8 +864,20 @@ export async function identifyAgent(ctx: Pick<InboxContext, 'sessionManager'>, a
       // Running from this moment, for any omp claiming at the same time.
       claimed: (entry) => {
         const started = processStart(pid);
+        const runnerStarted = around.runner !== undefined ? processStart(around.runner) : null;
         writePresence(
-          { id: entry.id, pid, ...(started ? { started } : {}), ...(around.hooks ? { hooks: true } : {}), pane, socket, state: 'idle', at: new Date().toISOString() },
+          {
+            id: entry.id,
+            pid,
+            ...(around.runner !== undefined ? { runner: around.runner } : {}),
+            ...(runnerStarted ? { runnerStarted } : {}),
+            ...(started ? { started } : {}),
+            ...(around.hooks ? { hooks: true } : {}),
+            pane,
+            socket,
+            state: 'idle',
+            at: new Date().toISOString(),
+          },
           around.root,
         );
       },

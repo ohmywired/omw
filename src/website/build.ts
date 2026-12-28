@@ -28,8 +28,8 @@ const PAGES: Page[] = [
     source: 'README.md',
     path: '/docs',
     name: 'Get started',
-    title: 'Install ohmywired for Claude Code, Codex, omp and Pi',
-    description: 'Set up ohmywired so that Claude Code, Codex, omp and Pi can message each other in your terminal. Each step, every command, and how to undo it.',
+    title: 'Install ohmywired for Claude Code, Codex, OpenCode, omp and Pi',
+    description: 'Set up ohmywired so that Claude Code, Codex, OpenCode, omp and Pi can message each other in your terminal. Each step, every command, and how to undo it.',
   },
   {
     source: 'docs/customize.md',
@@ -43,7 +43,7 @@ const PAGES: Page[] = [
     path: '/docs/how-it-works',
     name: 'How it works',
     title: 'How ohmywired delivers messages between coding agents',
-    description: 'When a message wakes Claude Code, Codex, omp or Pi, when it waits for you to finish typing, how its sender is known, and what is not guaranteed.',
+    description: 'When a message wakes Claude Code, Codex, OpenCode, omp or Pi, when it waits for you to finish typing, how its sender is known, and what is not guaranteed.',
   },
   {
     source: 'docs/claude-code-and-codex.md',

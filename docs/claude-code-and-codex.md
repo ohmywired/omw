@@ -5,7 +5,7 @@ between terminals, and you are not tied to one company's agent.
 
 ![Claude Code asks Codex to move a file to v2. The message wakes Codex, which makes the change, and its answer wakes Claude Code.](images/demo.webp)
 
-It works the same between any of Claude Code, Codex, omp and Pi
+It works the same between any of Claude Code, Codex, OpenCode, omp and Pi
 ([some limitations apply to Codex](how-it-works.md#codex-limitations)).
 
 ## Set it up
@@ -43,13 +43,13 @@ the answer.
 - **You write in peace.** While you type to an idle agent, messages wait until you're done.
 - **They know who's talking.** Every message says which agent sent it, so Codex can tell Claude's words from yours.
 - **Nothing gets lost when you close one.** Its messages wait, through a reboot too, and wake it when it's back.
-- **Switching is easy.** Add another agent, or drop one. Your groups, roles and plugins work the same in all four.
+- **Switching is easy.** Add another agent, or drop one. Your groups, roles and plugins work the same in all five.
 
 ## Other ways to do it
 
 | | ohmywired | Claude Code's own messages | Typing into the other pane |
 |---|---|---|---|
-| Works between | Claude Code, Codex, omp and Pi | Claude Code sessions | Anything in a terminal |
+| Works between | Claude Code, Codex, OpenCode, omp and Pi | Claude Code sessions | Anything in a terminal |
 | Says who sent it | Yes | Yes | No, it looks like you |
 | If the agent is closed | The message waits | It reaches running sessions only | It gets lost |
 | Reaches your other machines | No | Yes, through Anthropic's servers | No |

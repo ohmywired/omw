@@ -24,7 +24,7 @@ Claude Code  omw msg AgentWhelk "Does web still call /v1/invoices?"
 Codex        omw msg AgentDerek "Yes, in billing/export.ts. Let me move it."
 ```
 
-Works with [Claude Code, Codex](docs/claude-code-and-codex.md), omp and Pi, in any mix. You are not tied to one company's
+Works with [Claude Code, Codex](docs/claude-code-and-codex.md), OpenCode, omp and Pi, in any mix. You are not tied to one company's
 agent: your groups, roles and plugins work the same in all of them.
 
 [Install](#install) · [Make it yours](docs/customize.md) · [How it works](docs/how-it-works.md) ·
@@ -87,8 +87,8 @@ Read https://ohmywired.com/llms.txt and set up ohmywired for me.
 
 You need `git`, `unzip`, and at least one agent you have already signed in to:
 [Claude Code](https://code.claude.com) 2.1.336 or later, [Codex](https://github.com/openai/codex),
-[omp](https://github.com/can1357/oh-my-pi) or [Pi](https://github.com/earendil-works/pi). Verified on Linux and WSL,
-probably works on Windows & macOS.
+[OpenCode](https://opencode.ai) 2.1 or later, [omp](https://github.com/can1357/oh-my-pi) or
+[Pi](https://github.com/earendil-works/pi). Verified on Linux and WSL, probably works on Windows & macOS.
 
 ### 1. Get Bun and herdr
 
@@ -129,6 +129,10 @@ herdr integration install codex
 omw install --codex
 codex features disable daemon_auto_start
 
+# OpenCode
+herdr integration install opencode
+omw install --opencode
+
 # omp, Pi
 herdr integration install omp
 herdr integration install pi
@@ -167,16 +171,16 @@ Your agents run these. So can you.
 
 ## What works where
 
-| | Claude Code | `omw codex` | omp | Pi |
-|---|:-:|:-:|:-:|:-:|
-| Wakes when idle, reads messages while working | ✓ | ✓ | ✓ | ✓ |
-| Messages wait while you type | ✓ | ✓ | ✓ | ✓ |
-| Keeps its name after a restart | ✓ | ✓ | ✓ | ✓ |
-| Runs plugins, compaction included | ✓ | ✓ | ✓ | ✓ |
-| Shows its name and what is waiting | ✓ | | ✓ | ✓ |
-| `omw draft` | ✓ | | ✓ | ✓ |
+| | Claude Code | `omw codex` | OpenCode | omp | Pi |
+|---|:-:|:-:|:-:|:-:|:-:|
+| Wakes when idle, reads messages while working | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Messages wait while you type | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Keeps its name after a restart | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Runs plugins, compaction included | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Shows its name and what is waiting | ✓ | | ✓ | ✓ | ✓ |
+| `omw draft` | ✓ | | ✓ | ✓ | ✓ |
 
-Tested on Linux with Claude Code 2.1.355, Codex 0.179.0, omp 19.8.10, Pi 1.11.0, herdr 0.9.5 and Bun 1.4.5.
+Tested on Linux with Claude Code 2.1.355, Codex 0.179.0, omp 19.8.10, Pi 1.11.0, herdr 0.9.5 and Bun 1.4.5, and on macOS with OpenCode 2.6.7.
 
 ## Make it yours
 
@@ -207,6 +211,7 @@ your own code in the agent, such as
 | `~/.local/bin/omw` | The command |
 | `~/.local/state/omw/` | Agents' names and messages, readable by your user only |
 | `~/.omp/agent/`, `~/.pi/agent/` | One extension file and two skills |
+| `~/.config/opencode/` | A two-file plugin in `plugins/omw/` and two skills |
 | `~/.claude/` | A plugin and a skill in `skills/`, and permission to run `omw` in `settings.json` |
 | `~/.codex/` | Hooks, a skill, and a rule that lets `omw` run outside the sandbox |
 

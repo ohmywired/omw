@@ -38,8 +38,8 @@ command. ohmywired has no other dependencies.
 ## Why one inbox for every agent
 
 **So you can use whichever agents you like, and they all behave the same.** Your typing is safe and messages arrive the
-same way in Claude Code, Codex, omp and Pi. A plugin you write for one works in the others
+same way in Claude Code, Codex, OpenCode, omp and Pi. A plugin you write for one works in the others
 ([some limitations apply to Codex](how-it-works.md#codex-limitations)).
 
-It is the same code in all four, with a small adapter for each. Fix a bug for one and it is fixed for all. To support
+It is the same code in all five, with a small adapter for each. Fix a bug for one and it is fixed for all. To support
 another agent, you write an adapter, not a new inbox.

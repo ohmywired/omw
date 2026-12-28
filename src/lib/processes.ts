@@ -153,7 +153,7 @@ export function runsWithin(ancestor: number, pid = process.pid, lookup = process
   for (let at = lookup(pid)?.parent ?? 0, depth = 0; at > 0 && depth < MAX_DEPTH; depth++) {
     if (at === ancestor) return true;
     const info = lookup(at);
-    if (!info || info.parent === at || info.name === top.name || PROGRAMS.has(info.name)) return false;
+    if (!info || info.parent === at || info.name === top.name || PROGRAMS.has(info.name.replace(/\.exe$/i, ''))) return false;
     at = info.parent;
   }
   return false;

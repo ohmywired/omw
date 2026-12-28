@@ -59,7 +59,7 @@ its messages are filed under that. An agent keeps both when you:
 - resume its conversation, in any pane, or let herdr reopen it after a reboot;
 - start a new agent of the same kind in the same pane and folder.
 
-Subagents (omp's `task`, Claude Code's Agent tool) have no name and no inbox. An `omw` command that a subagent runs counts
+Subagents (omp's `task`, Claude Code's Agent tool, OpenCode's subagent tool) have no name and no inbox. An `omw` command that a subagent runs counts
 as its parent's: a message it sends carries the parent's name, and the answer goes to the parent.
 
 Only the agent that herdr itself runs in the pane counts. If you open a terminal window from a pane and start an agent
@@ -87,6 +87,13 @@ Other users of your machine cannot read your messages: the folder is open to you
 - `claude -p` gets no name and no inbox.
 - `omw install --claude --check` tells you whether the installed part still matches your checkout, and how to repair it.
 - ohmywired runs as one small Bun process beside each session, and ends with it.
+
+## OpenCode
+
+- It needs OpenCode 2.1 or later.
+- Running agents pick up `omw install --opencode` on the next plugin reload, without restarting their panes.
+- `omw install --opencode --check` tells you whether the installed plugin files still match your checkout, and how to repair them.
+- `opencode run` and subagents get no name and no inbox; a subagent's `omw` commands count as its parent session's.
 
 ## Pi
 
@@ -124,7 +131,7 @@ one group. Without `--group`, an agent that runs it sees only those it shares a 
 |---|---|
 | `id`, `handle` | Its ID, which never changes, and its name, which can |
 | `role`, `groups` | Its role or `null`, and its groups (`["personal"]` when it joined none) |
-| `harness`, `folder` | `omp`, `pi`, `claude` or `codex`, and where it was started |
+| `harness`, `folder` | `omp`, `pi`, `claude`, `codex` or `opencode`, and where it was started |
 | `pane`, `session` | The herdr pane and session it runs in, or last ran in |
 | `conversation` | Its conversation's file, or `null` before it has one |
 | `running`, `state` | `true` with `idle` or `working`; `false` with `null` |
@@ -148,14 +155,15 @@ Two commands check a setup. Both exit with 1 when something is wrong, and change
 
 - **`omw groups`** loads the [plugins](plugins.md) of the folder you run it in. If one does not load, it names the file and
   the error.
-- **`omw install --claude --check`** checks that the part installed in Claude Code can start and matches the checkout. If
-  not, its last line starts with `fix:` and gives the command to run.
+- **`omw install --claude --check`** and **`omw install --opencode --check`** check that the part installed in Claude Code or OpenCode can start and matches the checkout. If
+  not, the last line starts with `fix:` and gives the command to run.
 
 ## Files
 
 ```text
 ~/.local/state/omw/
   agents.json                     every agent: name, groups, folder, conversation
+  opencode/                       OpenCode sessions open now, and what each last said
   inbox/<id>/
     queue/                        messages that wait, one file each
     delivered/                    messages it got, with when and how
